@@ -8,6 +8,8 @@ import {
   isPossiblePhoneNumberInput,
 } from "@louez/validations";
 import {
+  MAX_DELIVERY_POSTAL_ZONES,
+  MAX_POSTAL_CODES_PER_ZONE,
   RICH_TEXT_MAX_DEPTH,
   SUPPORTED_COUNTRIES,
   SUPPORTED_CURRENCY_CODES,
@@ -168,11 +170,20 @@ export const businessHoursView = z.object({
   seasonalSchedules: z.array(seasonalScheduleView),
 });
 
+export const deliveryPostalZoneView = z.object({
+  id: z.string(),
+  name: z.string(),
+  postalCodes: z.array(z.string()),
+  fee: z.string(),
+});
+
 export const deliveryView = z.object({
   enabled: z.boolean(),
   mode: z.enum(["optional", "required", "included"]),
   multiLocationEnabled: z.boolean(),
   perProductDeliveryModeEnabled: z.boolean(),
+  pricingMode: z.enum(["distance", "postal_zones"]),
+  postalZones: z.array(deliveryPostalZoneView),
   pricePerKm: z.string(),
   minimumFee: z.string(),
   maximumDistanceKm: z.number().nullable(),
@@ -590,6 +601,40 @@ export const updateDeliveryInput = z.object({
     .optional()
     .describe(
       "Let each product set its own pickup or delivery (its deliveryMode), while delivery is on. Off: every product follows these settings, and the modes products keep apply again once it is on.",
+    ),
+  pricingMode: z
+    .enum(["distance", "postal_zones"])
+    .optional()
+    .describe(
+      "How delivery is priced. distance: the fee per kilometre. postal_zones: one flat fee per booking (both legs together) by the customer's postal code, from postalZones; a postal code outside every zone is not delivered, and the farthest distance does not apply.",
+    ),
+  postalZones: z
+    .array(
+      z.object({
+        id: z
+          .string()
+          .trim()
+          .min(1)
+          .max(64)
+          .optional()
+          .describe("Id of an existing zone to keep its identity; omit for a new zone."),
+        name: z.string().trim().min(1).max(100),
+        postalCodes: z
+          .array(z.string().trim().min(1).max(12))
+          .min(1)
+          .max(MAX_POSTAL_CODES_PER_ZONE)
+          .describe(
+            "Exact postal codes (76000) or a prefix ending in * (76* for a whole département). The most specific entry wins; an entry may be listed once across all zones.",
+          ),
+        fee: moneyField(10_000).describe(
+          "Flat fee for the whole booking (outbound and return together), in the store's currency. When the two legs fall in different zones, the dearer fee applies.",
+        ),
+      }),
+    )
+    .max(MAX_DELIVERY_POSTAL_ZONES)
+    .optional()
+    .describe(
+      "The delivery zones, replacing every zone the store has: send the whole list. Needed (at least one) when pricingMode is postal_zones.",
     ),
   pricePerKm: moneyField(100).optional().describe("Fee per kilometre, in the store's currency."),
   minimumFee: moneyField(1000)

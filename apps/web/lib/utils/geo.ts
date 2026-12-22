@@ -1,5 +1,11 @@
 import type { DeliverySettings } from '@louez/types'
-import type { CartDeliveryPolicyKind } from '@louez/utils'
+import {
+  calculateZoneDeliveryFee,
+  checkDeliveryPostalCode,
+  isPostalZonePricing,
+  type CartDeliveryPolicyKind,
+  type DeliveryLegMeasure,
+} from '@louez/utils'
 
 /**
  * Convert degrees to radians
@@ -94,6 +100,67 @@ export function calculateTotalDeliveryFee(
     returnFee,
     totalFee: Math.round((outboundFee + returnFee) * 100) / 100,
   }
+}
+
+/** Both legs of a booking as pricing reads them; null = the leg is at the store. */
+export interface DeliveryFeeLegs {
+  outbound: DeliveryLegMeasure | null
+  return: DeliveryLegMeasure | null
+}
+
+/**
+ * Delivery fee of a booking, whichever way the store prices it.
+ * - distance: each address leg costs its distance times the price per km,
+ *   with the per-leg minimum (`calculateTotalDeliveryFee`).
+ * - postal zones: one flat forfait for the whole booking, the zone's of the
+ *   delivered legs (the dearer when they differ). It is reported as the
+ *   outbound fee, the return one being 0, so the total stays the sum.
+ * The free delivery threshold applies to both.
+ */
+export function calculateDeliveryFee(
+  legs: DeliveryFeeLegs,
+  settings: DeliverySettings,
+  orderSubtotal: number
+): { outboundFee: number; returnFee: number; totalFee: number } {
+  if (!isPostalZonePricing(settings)) {
+    return calculateTotalDeliveryFee(
+      legs.outbound ? legs.outbound.distanceKm : null,
+      legs.return ? legs.return.distanceKm : null,
+      settings,
+      orderSubtotal
+    )
+  }
+
+  if (isFreeDelivery(orderSubtotal, settings)) {
+    return { outboundFee: 0, returnFee: 0, totalFee: 0 }
+  }
+  const totalFee = calculateZoneDeliveryFee(
+    [legs.outbound?.postalCode, legs.return?.postalCode],
+    settings
+  )
+  return { outboundFee: totalFee, returnFee: 0, totalFee }
+}
+
+/**
+ * Whether an address leg can be delivered: within the store's radius, or, in
+ * postal-zone pricing, in a zone. Same result shape as `validateDelivery`.
+ */
+export function validateDeliveryLeg(
+  leg: DeliveryLegMeasure,
+  settings: DeliverySettings
+): { valid: boolean; errorKey?: string; errorParams?: Record<string, unknown> } {
+  if (!isPostalZonePricing(settings)) {
+    return leg.distanceKm === null
+      ? { valid: true }
+      : validateDelivery(leg.distanceKm, settings)
+  }
+  if (!settings.enabled) {
+    return { valid: false, errorKey: 'errors.deliveryNotEnabled' }
+  }
+  const check = checkDeliveryPostalCode(leg.postalCode, settings.postalZones)
+  return check.valid
+    ? { valid: true }
+    : { valid: false, errorKey: check.errorKey, errorParams: check.errorParams }
 }
 
 // ---------------------------------------------------------------------------

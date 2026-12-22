@@ -123,6 +123,7 @@ import {
   canonicalizeAttributes,
   getDeliveryAvailability,
   hasCompleteAttributes,
+  isPostalZonePricing,
   matchesSelectedAttributes,
   resolveReservationBilling,
 } from "@louez/utils";
@@ -250,7 +251,7 @@ import { TEST_RESERVATION_REFUSED_ERROR } from "@/lib/test-reservations/refusal"
 // ============================================================================
 
 import { getPaymentMethodDetails } from "@/lib/stripe";
-import { calculateTotalDeliveryFee, validateDelivery } from "@/lib/utils/geo";
+import { calculateDeliveryFee, validateDelivery, validateDeliveryLeg } from "@/lib/utils/geo";
 import { evaluateReservationRules, minorUnitsPerUnit, roundToMinorUnit } from "@louez/utils";
 import {
   paymentAmount,
@@ -1022,43 +1023,71 @@ export async function createManualReservation(data: CreateReservationData) {
     const sLat = parseFloat(store.latitude);
     const sLon = parseFloat(store.longitude);
 
-    // Validate outbound leg
-    if (hasOutboundDelivery) {
-      if (!outboundLeg.latitude || !outboundLeg.longitude) {
-        return { error: "errors.deliveryAddressRequired" };
+    if (isPostalZonePricing(storeDeliverySettings)) {
+      // Priced by postal code: no routing, no radius. A code outside every zone is refused.
+      if (hasOutboundDelivery) {
+        if (!outboundLeg.latitude || !outboundLeg.longitude) {
+          return { error: "errors.deliveryAddressRequired" };
+        }
+        const validation = validateDeliveryLeg(
+          { distanceKm: null, postalCode: outboundLeg.postalCode ?? null },
+          storeDeliverySettings,
+        );
+        if (!validation.valid) {
+          return { error: validation.errorKey || "errors.deliveryZoneNotServed" };
+        }
+      }
+      if (hasReturnDelivery) {
+        if (!returnLeg.latitude || !returnLeg.longitude) {
+          return { error: "errors.returnAddressRequired" };
+        }
+        const validation = validateDeliveryLeg(
+          { distanceKm: null, postalCode: returnLeg.postalCode ?? null },
+          storeDeliverySettings,
+        );
+        if (!validation.valid) {
+          return { error: validation.errorKey || "errors.deliveryZoneNotServed" };
+        }
+      }
+    } else {
+      // Validate outbound leg
+      if (hasOutboundDelivery) {
+        if (!outboundLeg.latitude || !outboundLeg.longitude) {
+          return { error: "errors.deliveryAddressRequired" };
+        }
+
+        const outboundDistance = await getRouteDistance({
+          originLatitude: sLat,
+          originLongitude: sLon,
+          destinationLatitude: outboundLeg.latitude,
+          destinationLongitude: outboundLeg.longitude,
+        });
+        deliveryDistanceKm = outboundDistance.distanceKm;
+
+        const validation = validateDelivery(deliveryDistanceKm, storeDeliverySettings);
+        if (!acceptsDeliveryDistance(validation, beyondRangeFee)) {
+          return { error: validation.errorKey || "errors.deliveryTooFar" };
+        }
       }
 
-      const outboundDistance = await getRouteDistance({
-        originLatitude: sLat,
-        originLongitude: sLon,
-        destinationLatitude: outboundLeg.latitude,
-        destinationLongitude: outboundLeg.longitude,
-      });
-      deliveryDistanceKm = outboundDistance.distanceKm;
+      // Validate return leg
+      if (hasReturnDelivery) {
+        if (!returnLeg.latitude || !returnLeg.longitude) {
+          return { error: "errors.returnAddressRequired" };
+        }
 
-      const validation = validateDelivery(deliveryDistanceKm, storeDeliverySettings);
-      if (!acceptsDeliveryDistance(validation, beyondRangeFee)) {
-        return { error: validation.errorKey || "errors.deliveryTooFar" };
-      }
-    }
+        const inboundDistance = await getRouteDistance({
+          originLatitude: sLat,
+          originLongitude: sLon,
+          destinationLatitude: returnLeg.latitude,
+          destinationLongitude: returnLeg.longitude,
+        });
+        returnDistanceKm = inboundDistance.distanceKm;
 
-    // Validate return leg
-    if (hasReturnDelivery) {
-      if (!returnLeg.latitude || !returnLeg.longitude) {
-        return { error: "errors.returnAddressRequired" };
-      }
-
-      const inboundDistance = await getRouteDistance({
-        originLatitude: sLat,
-        originLongitude: sLon,
-        destinationLatitude: returnLeg.latitude,
-        destinationLongitude: returnLeg.longitude,
-      });
-      returnDistanceKm = inboundDistance.distanceKm;
-
-      const returnValidation = validateDelivery(returnDistanceKm, storeDeliverySettings);
-      if (!acceptsDeliveryDistance(returnValidation, beyondRangeFee)) {
-        return { error: "errors.returnAddressTooFar" };
+        const returnValidation = validateDelivery(returnDistanceKm, storeDeliverySettings);
+        if (!acceptsDeliveryDistance(returnValidation, beyondRangeFee)) {
+          return { error: "errors.returnAddressTooFar" };
+        }
       }
     }
   }
@@ -1203,9 +1232,15 @@ export async function createManualReservation(data: CreateReservationData) {
         computedFee: () =>
           !lockedDelivery?.enabled || lockedDelivery.mode === "included"
             ? 0
-            : calculateTotalDeliveryFee(
-                deliveryDistanceKm,
-                returnDistanceKm,
+            : calculateDeliveryFee(
+                {
+                  outbound: hasOutboundDelivery
+                    ? { distanceKm: deliveryDistanceKm, postalCode: outboundLeg.postalCode ?? null }
+                    : null,
+                  return: hasReturnDelivery
+                    ? { distanceKm: returnDistanceKm, postalCode: returnLeg.postalCode ?? null }
+                    : null,
+                },
                 lockedDelivery,
                 lockedSubtotal,
               ).totalFee,
@@ -3180,6 +3215,7 @@ export async function updateReservation(
       deliveryUpdateFields.deliveryLongitude = data.delivery.outbound.longitude?.toFixed(7) ?? null;
 
       if (
+        !isPostalZonePricing(deliverySettings) &&
         storeLat &&
         storeLon &&
         data.delivery.outbound.latitude &&
@@ -3227,7 +3263,13 @@ export async function updateReservation(
       deliveryUpdateFields.returnLatitude = data.delivery.return.latitude?.toFixed(7) ?? null;
       deliveryUpdateFields.returnLongitude = data.delivery.return.longitude?.toFixed(7) ?? null;
 
-      if (storeLat && storeLon && data.delivery.return.latitude && data.delivery.return.longitude) {
+      if (
+        !isPostalZonePricing(deliverySettings) &&
+        storeLat &&
+        storeLon &&
+        data.delivery.return.latitude &&
+        data.delivery.return.longitude
+      ) {
         const inboundDistance = await getRouteDistance({
           originLatitude: storeLat,
           originLongitude: storeLon,
@@ -3258,6 +3300,20 @@ export async function updateReservation(
       deliveryUpdateFields.returnDistanceKm = null;
     }
 
+    if (deliverySettings && isPostalZonePricing(deliverySettings)) {
+      // Priced by postal code: each address leg must be in a zone the store serves.
+      for (const postalCode of [
+        data.delivery.outbound.method === "address" ? data.delivery.outbound.postalCode : undefined,
+        data.delivery.return.method === "address" ? data.delivery.return.postalCode : undefined,
+      ].filter((code) => code !== undefined)) {
+        const validation = validateDeliveryLeg(
+          { distanceKm: null, postalCode: postalCode ?? null },
+          deliverySettings,
+        );
+        if (!validation.valid) return { error: validation.errorKey || "errors.deliveryZoneNotServed" };
+      }
+    }
+
     const outDist = deliveryUpdateFields.deliveryDistanceKm
       ? parseFloat(deliveryUpdateFields.deliveryDistanceKm)
       : null;
@@ -3269,10 +3325,18 @@ export async function updateReservation(
         | DeliverySettings
         | undefined;
       if (!lockedDelivery?.enabled || lockedDelivery.mode === "included") return 0;
-      return calculateTotalDeliveryFee(
-        outDist,
-        retDist,
-        lockedDelivery as Parameters<typeof calculateTotalDeliveryFee>[2],
+      return calculateDeliveryFee(
+        {
+          outbound:
+            data.delivery?.outbound.method === "address"
+              ? { distanceKm: outDist, postalCode: data.delivery.outbound.postalCode ?? null }
+              : null,
+          return:
+            data.delivery?.return.method === "address"
+              ? { distanceKm: retDist, postalCode: data.delivery.return.postalCode ?? null }
+              : null,
+        },
+        lockedDelivery,
         subtotal,
       ).totalFee;
     };
