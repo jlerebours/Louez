@@ -1584,6 +1584,73 @@ export const reservationCalendarEvents = mysqlTable(
   }),
 );
 
+export const storeDeliveryIntegrations = mysqlTable(
+  "store_delivery_integrations",
+  {
+    id: id(),
+    integrationId: varchar("integration_id", { length: 21 }).notNull(),
+    // Phone shown to the driver for the store side when the store has none.
+    contactPhone: varchar("contact_phone", { length: 40 }),
+    // Delivery window sent with each order, in minutes.
+    defaultWindowMinutes: int("default_window_minutes").default(60).notNull(),
+    // SHA-256 of the webhook token. The token itself is shown once, never stored.
+    webhookTokenHash: char("webhook_token_hash", { length: 64 }),
+    lastSyncAt: timestamp("last_sync_at", { mode: "date" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => ({
+    integrationUnique: unique("store_delivery_integrations_integration_unique").on(
+      table.integrationId,
+    ),
+    integrationIdx: index("store_delivery_integrations_integration_idx").on(table.integrationId),
+  }),
+);
+
+export const reservationDeliveryStops = mysqlTable(
+  "reservation_delivery_stops",
+  {
+    id: id(),
+    reservationId: varchar("reservation_id", { length: 21 }).notNull(),
+    integrationId: varchar("integration_id", { length: 21 }).notNull(),
+    // outbound: store -> customer. return: customer -> store.
+    leg: mysqlEnum("leg", ["outbound", "return"]).notNull(),
+    providerOrderId: bigint("provider_order_id", { mode: "number" }),
+    payloadHash: char("payload_hash", { length: 64 }),
+    syncStatus: mysqlEnum("sync_status", ["pending", "synced", "failed"])
+      .default("pending")
+      .notNull(),
+    attemptCount: int("attempt_count").default(0).notNull(),
+    nextAttemptAt: timestamp("next_attempt_at", { mode: "date" }).defaultNow().notNull(),
+    lastSyncedAt: timestamp("last_synced_at", { mode: "date" }),
+    lastError: text("last_error"),
+    // Warning the team must read, e.g. 'cancel_after_pickup'. Not an error: nothing is retried.
+    alertCode: varchar("alert_code", { length: 60 }),
+    // Last status received from the provider, with the event time that set it.
+    providerStatus: varchar("provider_status", { length: 30 }),
+    providerStatusAt: timestamp("provider_status_at", { mode: "date" }),
+    carrierName: varchar("carrier_name", { length: 255 }),
+    carrierPhone: varchar("carrier_phone", { length: 50 }),
+    deliveredAt: timestamp("delivered_at", { mode: "date" }),
+    podUrls: json("pod_urls").$type<string[]>(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => ({
+    reservationLegUnique: unique("reservation_delivery_stops_reservation_leg_unique").on(
+      table.reservationId,
+      table.integrationId,
+      table.leg,
+    ),
+    reservationIdx: index("reservation_delivery_stops_reservation_idx").on(table.reservationId),
+    integrationIdx: index("reservation_delivery_stops_integration_idx").on(table.integrationId),
+    syncIdx: index("reservation_delivery_stops_sync_idx").on(
+      table.syncStatus,
+      table.nextAttemptAt,
+    ),
+  }),
+);
+
 export const storeLocations = mysqlTable(
   "store_locations",
   {
@@ -3524,7 +3591,12 @@ export const storeIntegrationsRelations = relations(storeIntegrations, ({ one, m
     fields: [storeIntegrations.id],
     references: [storeSuperPdpIntegrations.integrationId],
   }),
+  deliverySettings: one(storeDeliveryIntegrations, {
+    fields: [storeIntegrations.id],
+    references: [storeDeliveryIntegrations.integrationId],
+  }),
   calendarEvents: many(reservationCalendarEvents),
+  deliveryStops: many(reservationDeliveryStops),
 }));
 
 export const storeLegalProfilesRelations = relations(storeLegalProfiles, ({ one }) => ({
@@ -4180,6 +4252,7 @@ export const reservationsRelations = relations(reservations, ({ one, many }) => 
   documents: many(documents),
   activity: many(reservationActivity),
   calendarEvents: many(reservationCalendarEvents),
+  deliveryStops: many(reservationDeliveryStops),
   invoices: many(invoices),
   itemDetails: many(reservationItemDetails),
 }));
@@ -4207,6 +4280,30 @@ export const reservationCalendarEventsRelations = relations(
     }),
     integration: one(storeIntegrations, {
       fields: [reservationCalendarEvents.integrationId],
+      references: [storeIntegrations.id],
+    }),
+  }),
+);
+
+export const storeDeliveryIntegrationsRelations = relations(
+  storeDeliveryIntegrations,
+  ({ one }) => ({
+    integration: one(storeIntegrations, {
+      fields: [storeDeliveryIntegrations.integrationId],
+      references: [storeIntegrations.id],
+    }),
+  }),
+);
+
+export const reservationDeliveryStopsRelations = relations(
+  reservationDeliveryStops,
+  ({ one }) => ({
+    reservation: one(reservations, {
+      fields: [reservationDeliveryStops.reservationId],
+      references: [reservations.id],
+    }),
+    integration: one(storeIntegrations, {
+      fields: [reservationDeliveryStops.integrationId],
       references: [storeIntegrations.id],
     }),
   }),

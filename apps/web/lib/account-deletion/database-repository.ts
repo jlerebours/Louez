@@ -885,6 +885,9 @@ const purgeOwnedData = async (
       await transaction
         .delete(schema.reservationCalendarEvents)
         .where(inArray(schema.reservationCalendarEvents.reservationId, reservationIds));
+      await transaction
+        .delete(schema.reservationDeliveryStops)
+        .where(inArray(schema.reservationDeliveryStops.reservationId, reservationIds));
     }
     if (chatIds.length > 0) {
       await transaction
@@ -909,6 +912,12 @@ const purgeOwnedData = async (
       await transaction
         .delete(schema.storeSuperPdpIntegrations)
         .where(inArray(schema.storeSuperPdpIntegrations.integrationId, integrationIds));
+      await transaction
+        .delete(schema.storeDeliveryIntegrations)
+        .where(inArray(schema.storeDeliveryIntegrations.integrationId, integrationIds));
+      await transaction
+        .delete(schema.reservationDeliveryStops)
+        .where(inArray(schema.reservationDeliveryStops.integrationId, integrationIds));
       await transaction
         .delete(schema.reservationCalendarEvents)
         .where(inArray(schema.reservationCalendarEvents.integrationId, integrationIds));
