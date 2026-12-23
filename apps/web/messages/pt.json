@@ -3253,7 +3253,10 @@
           "outboundAddressNotChosen": "Escolha o endereço de entrega na lista ou coloque-o no mapa.",
           "returnAddressNotChosen": "Escolha o endereço de coleta na lista ou coloque-o no mapa.",
           "savings": "Economia",
-          "deliveryFee": "Taxa de entrega"
+          "deliveryFee": "Taxa de entrega",
+          "zoneNotServed": "O código postal {postalCode} está fora das suas zonas de entrega",
+          "postalCodeUnknown": "Não foi possível determinar o código postal deste endereço",
+          "postalCode": "Código postal"
         }
       },
       "contract": {
@@ -3565,9 +3568,13 @@
           "feeLabel": "Taxa de entrega",
           "tariff": "Sua tabela: {amount} para {distance} km",
           "applyTariff": "Aplicar",
-          "offer": "Oferecer"
+          "offer": "Oferecer",
+          "acceptedZone": "Entrega fora das suas zonas, aceite.",
+          "outsideZones": "Fora das suas zonas ({postalCode})"
         },
-        "deliveryMinimumBadge": "Mín. {amount}"
+        "deliveryMinimumBadge": "Mín. {amount}",
+        "deliveryZoneNotServed": "O código postal {postalCode} não está em nenhuma zona de entrega",
+        "deliveryPostalCodeUnknown": "Não foi possível determinar o código postal deste endereço"
       },
       "rejectDialog": {
         "title": "Rejeitar solicitação",
@@ -6658,6 +6665,33 @@
           "testAddressDescription": "Insira um endereço de cliente para calcular a distância real",
           "testAddressPlaceholder": "Pesquisar um endereço...",
           "calculatedDistance": "Distância calculada"
+        },
+        "pricingMode": "Método de preço",
+        "pricingModeDistance": "Por distância",
+        "pricingModeDistanceDescription": "Preço por quilómetro percorrido",
+        "pricingModeZones": "Por zona de código postal",
+        "pricingModeZonesDescription": "Uma tarifa fixa por reserva, consoante a zona",
+        "errorNoZone": "Adicione pelo menos uma zona.",
+        "errorName": "Dê um nome a cada zona.",
+        "errorFee": "Introduza uma tarifa entre 0 e 10.000 para cada zona.",
+        "errorInvalid": "Não é um código postal nem um prefixo: {codes}",
+        "errorNoCode": "Adicione pelo menos um código postal a cada zona.",
+        "errorTooMany": "Uma zona tem no máximo {max} códigos.",
+        "errorDuplicated": "Indicado mais de uma vez: {codes}",
+        "zones": {
+          "help": "Cada zona tem uma tarifa fixa para toda a reserva (entrega e devolução em conjunto). Se os dois endereços estiverem em zonas diferentes, aplica-se a tarifa mais alta. Um código postal fora de qualquer zona aberta não é servido.",
+          "empty": "Ainda não há zonas. Adicione uma para começar a entregar.",
+          "untitled": "Zona {number}",
+          "enabled": "Aberta",
+          "disabled": "Fechada",
+          "remove": "Remover a zona",
+          "name": "Nome",
+          "fee": "Tarifa",
+          "codes": "Códigos postais",
+          "codesHelp": "Separe os códigos com vírgulas ou quebras de linha. Um código terminado em * abrange todos os códigos que começam da mesma forma: 76* é o departamento inteiro. O código mais preciso prevalece.",
+          "add": "Adicionar uma zona",
+          "namePlaceholder": "Rouen",
+          "codesPlaceholder": "76000, 76100, 27*"
         }
       },
       "inspection": {
@@ -10185,7 +10219,11 @@
         "rateLimited": "Muitas tentativas: tente novamente dentro de alguns minutos. Pode reservar já."
       },
       "googleRating": "{rating}/5 no Google",
-      "googleRatingWithCount": "{rating}/5 no Google · {count} avaliações"
+      "googleRatingWithCount": "{rating}/5 no Google · {count} avaliações",
+      "deliveryZonesFrom": "A partir de {price}",
+      "deliveryZonesSummary": "Entrega com preço por zona",
+      "deliveryZoneNotServed": "Lamentamos, não entregamos no código postal {postalCode}",
+      "deliveryPostalCodeUnknown": "Não encontrámos o código postal deste endereço. Escolha um endereço mais preciso."
     },
     "confirmation": {
       "title": "Reserva confirmada!",
@@ -11810,7 +11848,9 @@
       "unitReturned": "Esta unidade já foi devolvida e não pode ser removida nem substituída. Anule primeiro sua devolução.",
       "tooManyUnits": "Há mais unidades atribuídas do que a quantidade ainda fora nesta linha."
     },
-    "nativeAppPurchaseUnavailable": "Esta ação não está disponível no aplicativo."
+    "nativeAppPurchaseUnavailable": "Esta ação não está disponível no aplicativo.",
+    "deliveryZoneNotServed": "Não entregamos no código postal {postalCode}",
+    "deliveryPostalCodeUnknown": "Não foi possível determinar o código postal do endereço de entrega"
   },
   "welcome": {
     "hello": "Bem-vindo à Louez, {name}",

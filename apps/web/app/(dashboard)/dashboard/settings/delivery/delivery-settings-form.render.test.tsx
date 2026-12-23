@@ -106,6 +106,29 @@ const render = async (delivery: DeliverySettings) => {
       await settle();
     },
     perProductSwitch: () => switchOf("perProductDeliveryModeEnabled"),
+    field: (selector: string) => view.container.querySelector(selector),
+    zones: () =>
+      Array.from(view.container.querySelectorAll<HTMLElement>("[data-testid=delivery-zone]")),
+    typeInto: async (element: HTMLInputElement | HTMLTextAreaElement, text: string) => {
+      typeInto(element as HTMLInputElement, text);
+      await settle();
+    },
+    click: async (element: HTMLElement) => {
+      act(() => element.click());
+      await settle();
+    },
+    /** Submits the form without requiring that it saved. */
+    submit: async () => {
+      const form = view.container.querySelector("form");
+      assert.ok(form);
+      act(() => {
+        form.dispatchEvent(
+          new window.Event("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+        );
+      });
+      await settle();
+      return requests.filter((request) => request.endpoint === "updateDelivery").length;
+    },
     typePricePerKm: async (text: string) => {
       const input = view.container.querySelector<HTMLInputElement>("#pricePerKm");
       assert.ok(input, "the price per kilometre is shown");
@@ -199,4 +222,64 @@ test("turned off, it says the modes products keep no longer apply", async () => 
   assert.ok(form.text().includes(copy.perProductDeliveryModeKeptNote));
   const sent = await form.save();
   assert.equal(sent.perProductDeliveryModeEnabled, false);
+});
+
+const ZONES: DeliverySettings = {
+  ...DELIVERY,
+  pricingMode: "postal_zones",
+  postalZones: [
+    { id: "rouen", name: "Rouen", postalCodes: ["76000", "76100"], fee: 20 },
+    { id: "closed", name: "Eure", postalCodes: ["27*"], fee: 45, enabled: false },
+  ],
+};
+
+test("in zone pricing the zones replace the per-kilometre rates, and are saved parsed", async () => {
+  const form = await render(ZONES);
+  assert.equal(form.zones().length, 2);
+  assert.equal(form.field("#pricePerKm"), null);
+  assert.equal(form.field("#maximumDistance"), null);
+
+  const [rouen] = form.zones();
+  const codes = rouen.querySelector("textarea");
+  assert.ok(codes);
+  assert.equal(codes.value, "76000, 76100");
+  await form.typeInto(codes, "76000 76100; 76 200\n27*");
+  // 27* is held by the closed zone as well: the same entry twice is refused.
+  assert.equal(await form.submit(), 0);
+  assert.ok(form.text().includes("27*"));
+
+  await form.typeInto(codes, "76000 76100; 76 200");
+  const sent = await form.save();
+  assert.equal(sent.pricingMode, "postal_zones");
+  assert.deepEqual(sent.postalZones, [
+    {
+      id: "rouen",
+      name: "Rouen",
+      enabled: true,
+      postalCodes: ["76000", "76100", "76200"],
+      fee: "20",
+    },
+    { id: "closed", name: "Eure", enabled: false, postalCodes: ["27*"], fee: "45" },
+  ]);
+});
+
+test("a zone without a name or a fee is refused before anything is sent", async () => {
+  const form = await render(ZONES);
+  const [rouen] = form.zones();
+  const name = rouen.querySelector<HTMLInputElement>(
+    `input[placeholder="${copy.zones.namePlaceholder}"]`,
+  );
+  assert.ok(name);
+  await form.typeInto(name, "");
+  assert.equal(await form.submit(), 0);
+  assert.ok(form.text().includes(copy.errorName));
+});
+
+test("a store priced by distance sends no zones", async () => {
+  const form = await render(DELIVERY);
+  assert.equal(form.zones().length, 0);
+  await form.typePricePerKm("2");
+  const sent = await form.save();
+  assert.equal(sent.pricingMode, "distance");
+  assert.ok(!("postalZones" in sent), JSON.stringify(sent));
 });

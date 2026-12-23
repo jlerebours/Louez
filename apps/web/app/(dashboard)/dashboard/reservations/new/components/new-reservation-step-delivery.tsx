@@ -29,7 +29,7 @@ import {
   RadioCardTitle,
 } from "@louez/ui/components/radio-card";
 import { TriangleAlertIcon } from "@louez/ui/icons";
-import { cn, formatCurrency, type CartDeliveryPolicy } from "@louez/utils";
+import { cn, formatCurrency, isPostalZonePricing, type CartDeliveryPolicy } from "@louez/utils";
 
 import { ReservationStoreLegsSummary } from "@/components/dashboard/reservation-store-legs-summary";
 import { resolveStoreLegLocation } from "@/components/dashboard/util.reservation-store-legs";
@@ -124,6 +124,7 @@ function DeliveryLeg({
   manualFee,
   onManualFeeChange,
   minimumBadge,
+  isZonePricing,
 }: {
   leg: "outbound" | "return";
   method: LegMethod;
@@ -152,6 +153,8 @@ function DeliveryLeg({
   onManualFeeChange: (fee: number | null) => void;
   /** The order minimum a delivery normally asks, shown on its card before it is chosen. */
   minimumBadge: string | null;
+  /** Delivery priced by postal-code zone: no distance, a flat fee per booking. */
+  isZonePricing: boolean;
 }) {
   const t = useTranslations("dashboard.reservations.manualForm");
   const legTitleId = useId();
@@ -337,7 +340,9 @@ function DeliveryLeg({
           {isBeyondRangeAccepted && (
             <Alert variant="warning">
               <TriangleAlertIcon />
-              <AlertDescription>{t("beyondRange.accepted")}</AlertDescription>
+              <AlertDescription>
+                {isZonePricing ? t("beyondRange.acceptedZone") : t("beyondRange.accepted")}
+              </AlertDescription>
               <AlertAction>
                 <Button
                   type="button"
@@ -355,75 +360,82 @@ function DeliveryLeg({
               it), the amount on the right. Past the maximum distance and
               accepted, the amount is the owner's: the rates to start with,
               another one, or offered. */}
-          {distance !== null && (!error || isBeyondRangeAccepted) && (
-            <div className="bg-muted flex flex-wrap items-center justify-between gap-x-l gap-y-m corner-m px-l py-m">
-              <div className="min-w-0 space-y-xxs">
-                <p className="text-body-m font-medium">{t("deliveryFee")}</p>
-                <p className="text-muted-foreground flex flex-wrap items-center gap-x-s text-body-s">
-                  {isBeyondRangeAccepted ? (
-                    <>
+          {(distance !== null || (isZonePricing && address.postalCode !== "")) &&
+            (!error || isBeyondRangeAccepted) && (
+              <div className="bg-muted flex flex-wrap items-center justify-between gap-x-l gap-y-m corner-m px-l py-m">
+                <div className="min-w-0 space-y-xxs">
+                  <p className="text-body-m font-medium">{t("deliveryFee")}</p>
+                  <p className="text-muted-foreground flex flex-wrap items-center gap-x-s text-body-s">
+                    {isZonePricing ? (
                       <span>
-                        {t("beyondRange.tariff", {
-                          amount: formatCurrency(tariff, currency),
-                          distance: distance.toFixed(1),
-                        })}
+                        {isBeyondRangeAccepted
+                          ? t("beyondRange.outsideZones", { postalCode: address.postalCode })
+                          : address.postalCode}
                       </span>
-                      {manualFee !== null && manualFee !== tariff && (
-                        <Button
-                          type="button"
-                          variant="link"
-                          size="sm"
-                          className="h-auto p-0! text-body-s"
-                          onClick={() => onManualFeeChange(null)}
-                        >
-                          {t("beyondRange.applyTariff")}
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <span>{distance.toFixed(1)} km</span>
-                  )}
-                </p>
-              </div>
-              {isBeyondRangeAccepted ? (
-                <div className="ms-auto flex items-center gap-s">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={fee === 0}
-                    data-attr="reservation-delivery-offer"
-                    onClick={() => onManualFeeChange(0)}
-                  >
-                    {t("beyondRange.offer")}
-                  </Button>
-                  <div data-attr="reservation-delivery-manual-fee">
-                    <InputPrice
-                      className="w-32"
-                      value={fee}
-                      onValueCommitted={(value) => onManualFeeChange(value)}
-                      onEmptyCommitted={() => onManualFeeChange(null)}
-                      placeholder="0.00"
-                      suffix="€"
-                      ariaLabel={t("beyondRange.feeLabel")}
-                    />
-                  </div>
+                    ) : isBeyondRangeAccepted && distance !== null ? (
+                      <>
+                        <span>
+                          {t("beyondRange.tariff", {
+                            amount: formatCurrency(tariff, currency),
+                            distance: distance.toFixed(1),
+                          })}
+                        </span>
+                        {manualFee !== null && manualFee !== tariff && (
+                          <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            className="h-auto p-0! text-body-s"
+                            onClick={() => onManualFeeChange(null)}
+                          >
+                            {t("beyondRange.applyTariff")}
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <span>{distance?.toFixed(1)} km</span>
+                    )}
+                  </p>
                 </div>
-              ) : (
-                <span
-                  className={cn(
-                    "ms-auto text-body-m font-medium tabular-nums",
-                    (isDeliveryIncluded || fee === 0) && "text-reservation-confirmed-text",
-                  )}
-                >
-                  {isDeliveryIncluded
-                    ? t("included")
-                    : fee === 0
-                      ? t("free")
-                      : formatCurrency(fee, currency)}
-                </span>
-              )}
-            </div>
-          )}
+                {isBeyondRangeAccepted ? (
+                  <div className="ms-auto flex items-center gap-s">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={fee === 0}
+                      data-attr="reservation-delivery-offer"
+                      onClick={() => onManualFeeChange(0)}
+                    >
+                      {t("beyondRange.offer")}
+                    </Button>
+                    <div data-attr="reservation-delivery-manual-fee">
+                      <InputPrice
+                        className="w-32"
+                        value={fee}
+                        onValueCommitted={(value) => onManualFeeChange(value)}
+                        onEmptyCommitted={() => onManualFeeChange(null)}
+                        placeholder="0.00"
+                        suffix="€"
+                        ariaLabel={t("beyondRange.feeLabel")}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <span
+                    className={cn(
+                      "ms-auto text-body-m font-medium tabular-nums",
+                      (isDeliveryIncluded || fee === 0) && "text-reservation-confirmed-text",
+                    )}
+                  >
+                    {isDeliveryIncluded
+                      ? t("included")
+                      : fee === 0
+                        ? t("free")
+                        : formatCurrency(fee, currency)}
+                  </span>
+                )}
+              </div>
+            )}
         </div>
       )}
     </div>
@@ -480,6 +492,7 @@ export function NewReservationStepDelivery({
   const [isExpanded, setIsExpanded] = useState(false);
   const hasAnyDelivery = outboundMethod === "address" || returnMethod === "address";
   const isCollapsed = !isExpanded && !isDeliveryForced && !hasAnyDelivery;
+  const isZonePricing = isPostalZonePricing(deliverySettings);
   const deliveryMinimumAmount = deliverySettings?.minimumOrderAmountForDelivery ?? null;
   // Only a delivery the customer could have chosen has a minimum order, as
   // the checkout and the server apply it.
@@ -595,6 +608,7 @@ export function NewReservationStepDelivery({
         manualFee={manualOutboundFee}
         onManualFeeChange={onManualOutboundFeeChange}
         minimumBadge={minimumBadge}
+        isZonePricing={isZonePricing}
       />
 
       <Separator />
@@ -624,6 +638,7 @@ export function NewReservationStepDelivery({
         manualFee={manualReturnFee}
         onManualFeeChange={onManualReturnFeeChange}
         minimumBadge={minimumBadge}
+        isZonePricing={isZonePricing}
       />
 
       {/* Total fee */}

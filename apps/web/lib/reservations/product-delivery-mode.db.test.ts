@@ -211,6 +211,8 @@ describe(
         origin: { latitude: 47.212, longitude: -1.65 },
         outboundDistanceKm: 20,
         returnDistanceKm: 20,
+        outboundPostalCode: null,
+        returnPostalCode: null,
         fee: calculateTotalDeliveryFee(20, 20, onDemand, 500).totalFee,
       };
       const recheck = (
@@ -282,6 +284,8 @@ describe(
         origin: null,
         outboundDistanceKm: null,
         returnDistanceKm: null,
+        outboundPostalCode: null,
+        returnPostalCode: null,
         fee: 0,
       };
       const setDelivery = (delivery: DeliverySettings) =>

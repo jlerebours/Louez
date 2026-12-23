@@ -200,8 +200,10 @@ export interface DeliveryPostalZone {
   id: string;
   name: string;
   postalCodes: string[];
-  /** Flat fee for one leg (outbound or return) in store currency */
+  /** Flat fee for the whole booking (outbound and return together) in store currency */
   fee: number;
+  /** False closes the zone without deleting it; absent means open */
+  enabled?: boolean;
 }
 
 export interface DeliverySettings {

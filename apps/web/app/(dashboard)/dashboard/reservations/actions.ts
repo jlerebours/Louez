@@ -234,7 +234,11 @@ import { sendReservationModificationEmailForStore } from "@/lib/reservations/mod
 import { getStorefrontUrl } from "@/lib/storefront-url";
 import { creationTotals } from "./new/utils/creation-totals";
 import { typedLineSubtotal } from "./new/utils/product-line-pricing";
-import { acceptsDeliveryDistance, resolveDeliveryFee } from "./util.delivery-beyond-range";
+import {
+  acceptsDeliveryDistance,
+  acceptsDeliveryZone,
+  resolveDeliveryFee,
+} from "./util.delivery-beyond-range";
 import { lacksChosenPlace } from "./util.delivery-leg-choice";
 import {
   isStoredLineInsured,
@@ -1033,7 +1037,7 @@ export async function createManualReservation(data: CreateReservationData) {
           { distanceKm: null, postalCode: outboundLeg.postalCode ?? null },
           storeDeliverySettings,
         );
-        if (!validation.valid) {
+        if (!acceptsDeliveryZone(validation, beyondRangeFee)) {
           return { error: validation.errorKey || "errors.deliveryZoneNotServed" };
         }
       }
@@ -1045,7 +1049,7 @@ export async function createManualReservation(data: CreateReservationData) {
           { distanceKm: null, postalCode: returnLeg.postalCode ?? null },
           storeDeliverySettings,
         );
-        if (!validation.valid) {
+        if (!acceptsDeliveryZone(validation, beyondRangeFee)) {
           return { error: validation.errorKey || "errors.deliveryZoneNotServed" };
         }
       }
@@ -3310,7 +3314,8 @@ export async function updateReservation(
           { distanceKm: null, postalCode: postalCode ?? null },
           deliverySettings,
         );
-        if (!validation.valid) return { error: validation.errorKey || "errors.deliveryZoneNotServed" };
+        if (!validation.valid)
+          return { error: validation.errorKey || "errors.deliveryZoneNotServed" };
       }
     }
 

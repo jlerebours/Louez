@@ -40,6 +40,8 @@ interface CheckoutFulfillmentLegProps {
   onLocate: (onResolved?: (found: MyLocation) => void) => void;
   maximumDistance: number | null;
   pricePerKm: string;
+  /** Delivery priced by postal-code zone: no radius, a flat fee per booking. */
+  isZonePricing?: boolean;
   /** The map for this leg, rendered under its choices. */
   children?: ReactNode;
   addressSource?: AddressInputSource;
@@ -73,6 +75,7 @@ export const CheckoutFulfillmentLeg = ({
   onLocate,
   maximumDistance,
   pricePerKm,
+  isZonePricing,
   children,
   addressSource,
   showMapPicker,
@@ -145,6 +148,7 @@ export const CheckoutFulfillmentLeg = ({
           onLocate={onLocate}
           maximumDistance={maximumDistance}
           pricePerKm={pricePerKm}
+          isZonePricing={isZonePricing}
         />
       )}
 

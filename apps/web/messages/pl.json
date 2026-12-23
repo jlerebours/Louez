@@ -3253,7 +3253,10 @@
           "outboundAddressNotChosen": "Wybierz adres dostawy z listy lub zaznacz go na mapie.",
           "returnAddressNotChosen": "Wybierz adres odbioru z listy lub zaznacz go na mapie.",
           "savings": "Oszczędności",
-          "deliveryFee": "Koszt dostawy"
+          "deliveryFee": "Koszt dostawy",
+          "zoneNotServed": "Kod pocztowy {postalCode} jest poza Twoimi strefami dostaw",
+          "postalCodeUnknown": "Nie udało się ustalić kodu pocztowego tego adresu",
+          "postalCode": "Kod pocztowy"
         }
       },
       "contract": {
@@ -3565,9 +3568,13 @@
           "feeLabel": "Opłata za dostawę",
           "tariff": "Twój cennik: {amount} za {distance} km",
           "applyTariff": "Zastosuj",
-          "offer": "Podaruj"
+          "offer": "Podaruj",
+          "acceptedZone": "Dostawa poza Twoimi strefami, zaakceptowana.",
+          "outsideZones": "Poza Twoimi strefami ({postalCode})"
         },
-        "deliveryMinimumBadge": "Min. {amount}"
+        "deliveryMinimumBadge": "Min. {amount}",
+        "deliveryZoneNotServed": "Kod pocztowy {postalCode} nie należy do żadnej strefy dostaw",
+        "deliveryPostalCodeUnknown": "Nie udało się ustalić kodu pocztowego tego adresu"
       },
       "rejectDialog": {
         "title": "Odrzuć prośbę",
@@ -6658,6 +6665,33 @@
           "testAddressDescription": "Wprowadź adres klienta, aby obliczyć rzeczywistą odległość",
           "testAddressPlaceholder": "Szukaj adresu...",
           "calculatedDistance": "Obliczona odległość"
+        },
+        "pricingMode": "Sposób wyceny",
+        "pricingModeDistance": "Według odległości",
+        "pricingModeDistanceDescription": "Cena za przejechany kilometr",
+        "pricingModeZones": "Według strefy kodu pocztowego",
+        "pricingModeZonesDescription": "Jedna stała opłata za rezerwację, zależna od strefy",
+        "errorNoZone": "Dodaj co najmniej jedną strefę.",
+        "errorName": "Nadaj nazwę każdej strefie.",
+        "errorFee": "Podaj dla każdej strefy opłatę od 0 do 10 000.",
+        "errorInvalid": "To nie jest kod pocztowy ani prefiks: {codes}",
+        "errorNoCode": "Dodaj co najmniej jeden kod pocztowy do każdej strefy.",
+        "errorTooMany": "Strefa może zawierać najwyżej {max} kodów.",
+        "errorDuplicated": "Wymienione więcej niż raz: {codes}",
+        "zones": {
+          "help": "Każda strefa ma jedną stałą opłatę za całą rezerwację (dostawa i zwrot razem). Jeśli oba adresy są w różnych strefach, obowiązuje wyższa opłata. Kod pocztowy poza wszystkimi otwartymi strefami nie jest obsługiwany.",
+          "empty": "Brak stref. Dodaj jedną, aby zacząć dostawy.",
+          "untitled": "Strefa {number}",
+          "enabled": "Otwarta",
+          "disabled": "Zamknięta",
+          "remove": "Usuń strefę",
+          "name": "Nazwa",
+          "fee": "Opłata",
+          "codes": "Kody pocztowe",
+          "codesHelp": "Oddziel kody przecinkami lub nowymi liniami. Kod zakończony znakiem * obejmuje wszystkie kody zaczynające się tak samo: 76* to cały departament. Wygrywa najdokładniejszy kod.",
+          "add": "Dodaj strefę",
+          "namePlaceholder": "Rouen",
+          "codesPlaceholder": "76000, 76100, 27*"
         }
       },
       "inspection": {
@@ -10185,7 +10219,11 @@
         "rateLimited": "Zbyt wiele prób: spróbuj ponownie za kilka minut. Możesz zarezerwować od razu."
       },
       "googleRating": "{rating}/5 w Google",
-      "googleRatingWithCount": "{rating}/5 w Google · {count} opinii"
+      "googleRatingWithCount": "{rating}/5 w Google · {count} opinii",
+      "deliveryZonesFrom": "Od {price}",
+      "deliveryZonesSummary": "Dostawa wyceniana według strefy",
+      "deliveryZoneNotServed": "Przepraszamy, nie dostarczamy na kod pocztowy {postalCode}",
+      "deliveryPostalCodeUnknown": "Nie znaleziono kodu pocztowego tego adresu. Wybierz dokładniejszy adres."
     },
     "confirmation": {
       "title": "Rezerwacja potwierdzona!",
@@ -11810,7 +11848,9 @@
       "unitReturned": "Ten egzemplarz został już zwrócony i nie można go usunąć ani zastąpić. Najpierw anuluj jego zwrot.",
       "tooManyUnits": "Przypisano więcej egzemplarzy, niż jest jeszcze wydanych w tej pozycji."
     },
-    "nativeAppPurchaseUnavailable": "Ta czynność nie jest dostępna w aplikacji."
+    "nativeAppPurchaseUnavailable": "Ta czynność nie jest dostępna w aplikacji.",
+    "deliveryZoneNotServed": "Nie dostarczamy na kod pocztowy {postalCode}",
+    "deliveryPostalCodeUnknown": "Nie udało się ustalić kodu pocztowego adresu dostawy"
   },
   "welcome": {
     "hello": "Witaj w Louez, {name}",

@@ -3,13 +3,22 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
 import type { DeliverySettings, LegMethod } from "@louez/types";
-import { getDeliveryAvailability, resolveCartDeliveryPolicy } from "@louez/utils";
+import {
+  findPostalZone,
+  getDeliveryAvailability,
+  isPostalZonePricing,
+  normalizePostalCode,
+  resolveCartDeliveryPolicy,
+} from "@louez/utils";
 import type { DeliveryCartProduct } from "@/lib/reservations/util.delivery-policy";
 import {
   calculateTotalDeliveryFee,
   calculateHaversineDistance,
+  isFreeDelivery,
   validateDelivery,
+  validateDeliveryLeg,
 } from "@/lib/utils/geo";
+import { orpc } from "@/lib/orpc/react";
 import { fetchDeliveryDistanceKm } from "@/lib/utils/delivery-distance";
 
 import type { DeliveryAddress } from "../types";
@@ -123,6 +132,27 @@ export function useNewReservationDelivery({
   // are followed at once.
   const { outboundFee: outboundTariff, returnFee: returnTariff } = useMemo(() => {
     if (!deliverySettings || isDeliveryIncluded) return { outboundFee: 0, returnFee: 0 };
+    if (isPostalZonePricing(deliverySettings)) {
+      // One flat fee for the whole booking: the dearer zone of the legs in a
+      // zone, carried by that leg. A leg outside every zone adds nothing here:
+      // the owner sets its fee.
+      const zoneFeeOf = (method: LegMethod, error: string | null, address: DeliveryAddress) =>
+        method === "address" && !error
+          ? (findPostalZone(address.postalCode, deliverySettings.postalZones)?.zone.fee ?? null)
+          : null;
+      const outboundZoneFee = zoneFeeOf(outboundMethod, outboundError, outboundAddress);
+      const returnZoneFee = zoneFeeOf(returnMethod, returnError, returnAddress);
+      if (
+        isFreeDelivery(subtotal, deliverySettings) ||
+        (outboundZoneFee === null && returnZoneFee === null)
+      ) {
+        return { outboundFee: 0, returnFee: 0 };
+      }
+      return outboundZoneFee !== null &&
+        (returnZoneFee === null || outboundZoneFee >= returnZoneFee)
+        ? { outboundFee: outboundZoneFee, returnFee: 0 }
+        : { outboundFee: 0, returnFee: returnZoneFee ?? 0 };
+    }
     return calculateTotalDeliveryFee(
       outboundMethod === "address" && (!outboundError || outboundTooFar) ? outboundDistance : null,
       returnMethod === "address" && (!returnError || returnTooFar) ? returnDistance : null,
@@ -132,10 +162,12 @@ export function useNewReservationDelivery({
   }, [
     deliverySettings,
     isDeliveryIncluded,
+    outboundAddress,
     outboundDistance,
     outboundError,
     outboundMethod,
     outboundTooFar,
+    returnAddress,
     returnDistance,
     returnError,
     returnMethod,
@@ -191,7 +223,8 @@ export function useNewReservationDelivery({
         leg === "outbound" ? setOutboundIsCalculating : setReturnIsCalculating;
       const requestIdRef = leg === "outbound" ? outboundRequestIdRef : returnRequestIdRef;
 
-      setAddress((prev) => ({ ...prev, address, latitude, longitude }));
+      // The postal code belongs to the address it was read from: a new address drops it.
+      setAddress((prev) => ({ ...prev, address, latitude, longitude, postalCode: "" }));
       setError(null);
       setTooFar(false);
       const requestId = ++requestIdRef.current;
@@ -209,6 +242,47 @@ export function useNewReservationDelivery({
       }
 
       setIsCalculating(true);
+
+      if (isPostalZonePricing(deliverySettings)) {
+        // Priced by zone: the address's postal code is read from its coordinates.
+        let postalCode: string | null = null;
+        try {
+          postalCode =
+            (
+              await queryClient.fetchQuery(
+                orpc.public.address.reverseGeocode.queryOptions({
+                  input: { latitude, longitude },
+                }),
+              )
+            ).details?.postalCode ?? null;
+        } catch {
+          postalCode = null;
+        }
+
+        if (requestId !== requestIdRef.current) {
+          return;
+        }
+
+        const code = normalizePostalCode(postalCode);
+        setAddress((prev) => ({ ...prev, postalCode: code }));
+        setDistance(null);
+        setIsCalculating(false);
+
+        const zoneValidation = validateDeliveryLeg(
+          { distanceKm: null, postalCode: code },
+          deliverySettings,
+        );
+        if (!zoneValidation.valid) {
+          setError(
+            zoneValidation.errorKey === "errors.deliveryZoneNotServed"
+              ? t("deliveryZoneNotServed", { postalCode: code })
+              : t("deliveryPostalCodeUnknown"),
+          );
+          // Outside the zones, the owner may still deliver and set the fee.
+          setTooFar(zoneValidation.errorKey !== "errors.deliveryNotEnabled");
+        }
+        return;
+      }
 
       let distance: number;
       try {
@@ -394,8 +468,10 @@ export function useNewReservationDelivery({
       manualReturnFee,
       setManualReturnFee,
       beyondRangeFee,
+      isZonePricing: isPostalZonePricing(deliverySettings),
     }),
     [
+      deliverySettings,
       outboundTooFar,
       returnTooFar,
       isBeyondRange,

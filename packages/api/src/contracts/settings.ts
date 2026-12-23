@@ -175,6 +175,7 @@ export const deliveryPostalZoneView = z.object({
   name: z.string(),
   postalCodes: z.array(z.string()),
   fee: z.string(),
+  enabled: z.boolean(),
 });
 
 export const deliveryView = z.object({
@@ -619,6 +620,10 @@ export const updateDeliveryInput = z.object({
           .optional()
           .describe("Id of an existing zone to keep its identity; omit for a new zone."),
         name: z.string().trim().min(1).max(100),
+        enabled: z
+          .boolean()
+          .optional()
+          .describe("false closes the zone without deleting it (default true)."),
         postalCodes: z
           .array(z.string().trim().min(1).max(12))
           .min(1)

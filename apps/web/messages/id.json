@@ -3299,7 +3299,10 @@
           "outboundAddressNotChosen": "Pilih alamat pengiriman dari daftar, atau tandai di peta.",
           "returnAddressNotChosen": "Pilih alamat penjemputan dari daftar, atau tandai di peta.",
           "savings": "Tabungan",
-          "deliveryFee": "Biaya pengiriman"
+          "deliveryFee": "Biaya pengiriman",
+          "zoneNotServed": "Kode pos {postalCode} berada di luar zona pengantaran Anda",
+          "postalCodeUnknown": "Kode pos alamat ini tidak dapat ditentukan",
+          "postalCode": "Kode pos"
         }
       },
       "contract": {
@@ -3611,9 +3614,13 @@
           "feeLabel": "Biaya antar",
           "tariff": "Tarif Anda: {amount} untuk {distance} km",
           "applyTariff": "Terapkan",
-          "offer": "Gratiskan"
+          "offer": "Gratiskan",
+          "acceptedZone": "Pengantaran di luar zona Anda, diterima.",
+          "outsideZones": "Di luar zona Anda ({postalCode})"
         },
-        "deliveryMinimumBadge": "Min. {amount}"
+        "deliveryMinimumBadge": "Min. {amount}",
+        "deliveryZoneNotServed": "Kode pos {postalCode} tidak termasuk zona pengantaran mana pun",
+        "deliveryPostalCodeUnknown": "Kode pos alamat ini tidak dapat ditentukan"
       },
       "rejectDialog": {
         "title": "Tolak permintaan",
@@ -6796,6 +6803,33 @@
           "testAddressDescription": "Masukkan alamat pelanggan untuk menghitung jarak sebenarnya",
           "testAddressPlaceholder": "Cari alamat...",
           "calculatedDistance": "Jarak yang dihitung"
+        },
+        "pricingMode": "Metode harga",
+        "pricingModeDistance": "Berdasarkan jarak",
+        "pricingModeDistanceDescription": "Harga per kilometer yang ditempuh",
+        "pricingModeZones": "Berdasarkan zona kode pos",
+        "pricingModeZonesDescription": "Satu tarif tetap per pemesanan, sesuai zona",
+        "errorNoZone": "Tambahkan setidaknya satu zona.",
+        "errorName": "Beri nama untuk setiap zona.",
+        "errorFee": "Masukkan tarif antara 0 dan 10.000 untuk setiap zona.",
+        "errorInvalid": "Bukan kode pos atau awalan: {codes}",
+        "errorNoCode": "Tambahkan setidaknya satu kode pos ke setiap zona.",
+        "errorTooMany": "Satu zona berisi paling banyak {max} kode.",
+        "errorDuplicated": "Tercantum lebih dari sekali: {codes}",
+        "zones": {
+          "help": "Setiap zona memiliki satu tarif tetap untuk seluruh pemesanan (pengantaran dan pengembalian bersama). Jika kedua alamat berada di zona berbeda, tarif yang lebih tinggi berlaku. Kode pos di luar semua zona yang dibuka tidak dilayani.",
+          "empty": "Belum ada zona. Tambahkan satu untuk mulai mengantar.",
+          "untitled": "Zona {number}",
+          "enabled": "Buka",
+          "disabled": "Tutup",
+          "remove": "Hapus zona",
+          "name": "Nama",
+          "fee": "Tarif",
+          "codes": "Kode pos",
+          "codesHelp": "Pisahkan kode dengan koma atau baris baru. Kode yang diakhiri * mencakup semua kode yang diawali sama: 76* berarti seluruh departemen. Kode yang paling spesifik yang berlaku.",
+          "add": "Tambah zona",
+          "namePlaceholder": "Rouen",
+          "codesPlaceholder": "76000, 76100, 27*"
         }
       },
       "inspection": {
@@ -10185,7 +10219,11 @@
         "rateLimited": "Terlalu banyak percobaan: coba lagi dalam beberapa menit. Anda bisa langsung memesan."
       },
       "googleRating": "{rating}/5 di Google",
-      "googleRatingWithCount": "{rating}/5 di Google · {count} ulasan"
+      "googleRatingWithCount": "{rating}/5 di Google · {count} ulasan",
+      "deliveryZonesFrom": "Mulai dari {price}",
+      "deliveryZonesSummary": "Pengantaran dihitung per zona",
+      "deliveryZoneNotServed": "Maaf, kami tidak mengantar ke kode pos {postalCode}",
+      "deliveryPostalCodeUnknown": "Kode pos alamat ini tidak ditemukan. Pilih alamat yang lebih tepat."
     },
     "confirmation": {
       "title": "Reservasi dikonfirmasi!",
@@ -11810,7 +11848,9 @@
       "unitReturned": "Unit ini sudah dikembalikan dan tidak bisa dilepas atau diganti. Batalkan pengembaliannya dulu.",
       "tooManyUnits": "Unit yang ditetapkan lebih banyak daripada jumlah yang masih keluar pada baris ini."
     },
-    "nativeAppPurchaseUnavailable": "Tindakan ini tidak tersedia di aplikasi."
+    "nativeAppPurchaseUnavailable": "Tindakan ini tidak tersedia di aplikasi.",
+    "deliveryZoneNotServed": "Kami tidak mengantar ke kode pos {postalCode}",
+    "deliveryPostalCodeUnknown": "Kode pos alamat pengantaran tidak dapat ditentukan"
   },
   "welcome": {
     "hello": "Selamat datang di Louez, {name}",

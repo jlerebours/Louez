@@ -10,6 +10,7 @@ import {
   findPostalZone,
   normalizePostalCode,
   normalizePostalCodeEntry,
+  parsePostalCodeEntries,
 } from "./delivery-zones";
 
 const zones: DeliveryPostalZone[] = [
@@ -39,6 +40,21 @@ test("the most specific entry wins whatever the zones' order", () => {
   assert.equal(findPostalZone("76600", zones)?.zone.id, "b");
   assert.equal(findPostalZone("27000", zones)?.zone.id, "c");
   assert.equal(findPostalZone("75001", zones)?.zone.id, "c");
+});
+
+test("a closed zone is ignored, its codes fall back to a wider open entry", () => {
+  const closed = zones.map((zone) => (zone.id === "a" ? { ...zone, enabled: false } : zone));
+  assert.equal(findPostalZone("76000", closed)?.zone.id, "b");
+  const allClosed = zones.map((zone) => ({ ...zone, enabled: false }));
+  assert.equal(findPostalZone("76000", allClosed), null);
+  assert.equal(calculateZoneDeliveryFee(["76000"], { postalZones: closed }), 30);
+  assert.equal(
+    findDuplicatedPostalCodeEntries([
+      { postalCodes: ["76000"], enabled: false } as DeliveryPostalZone,
+      { postalCodes: ["76000"] },
+    ]).length,
+    1,
+  );
 });
 
 test("a code outside every zone, or an empty one, matches nothing", () => {
@@ -86,4 +102,26 @@ test("duplicated entries are found across and within zones", () => {
     ]).sort(),
     ["76000"],
   );
+});
+
+test("a zone's codes typed in one box are split and normalised", () => {
+  assert.deepEqual(parsePostalCodeEntries("76000, 76 100;27*\n75 001"), {
+    entries: ["76000", "76100", "27*", "75001"],
+    invalid: [],
+  });
+  assert.deepEqual(parsePostalCodeEntries("76000 76100 92* 93*").entries, [
+    "76000",
+    "76100",
+    "92*",
+    "93*",
+  ]);
+  assert.deepEqual(parsePostalCodeEntries("SW1A 1AA").entries, ["SW1A1AA"]);
+  assert.deepEqual(parsePostalCodeEntries(" , \n ").entries, []);
+});
+
+test("repeats are dropped and what is not a code is reported", () => {
+  assert.deepEqual(parsePostalCodeEntries("76000, 76-000, *, 76*0, abc!"), {
+    entries: ["76000"],
+    invalid: ["*", "76*0", "abc!"],
+  });
 });

@@ -14,6 +14,23 @@ export function acceptsDeliveryDistance(
   return beyondRangeFee !== undefined && validation.errorKey === "errors.deliveryTooFar";
 }
 
+/**
+ * Same for a store pricing by postal-code zone: the owner may deliver to a
+ * postal code outside every open zone (or one that could not be read) and
+ * set the fee. A store that does not deliver still refuses.
+ */
+export function acceptsDeliveryZone(
+  validation: { valid: boolean; errorKey?: string },
+  beyondRangeFee: number | undefined,
+): boolean {
+  if (validation.valid) return true;
+  return (
+    beyondRangeFee !== undefined &&
+    (validation.errorKey === "errors.deliveryZoneNotServed" ||
+      validation.errorKey === "errors.deliveryPostalCodeUnknown")
+  );
+}
+
 /** The reservation's delivery fee: the owner's for an accepted delivery past the distance. */
 export function resolveDeliveryFee({
   hasAnyDelivery,

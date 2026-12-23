@@ -313,6 +313,7 @@ export const toDeliveryView = (settings: StoreSettings) => {
       name: zone.name,
       postalCodes: zone.postalCodes,
       fee: toDecimal(zone.fee),
+      enabled: zone.enabled !== false,
     })),
     pricePerKm: toDecimal(delivery.pricePerKm),
     minimumFee: toDecimal(delivery.minimumFee),
@@ -776,7 +777,9 @@ const parseMoney = (value: string | null) => (value === null ? null : Number(val
  * zone given an id. A code that is neither exact nor a prefix, or listed
  * twice (within a zone or across zones), is refused: a code must lead to one fee.
  */
-const toPostalZones = (zones: NonNullable<UpdateDeliveryInput["postalZones"]>): DeliveryPostalZone[] => {
+const toPostalZones = (
+  zones: NonNullable<UpdateDeliveryInput["postalZones"]>,
+): DeliveryPostalZone[] => {
   const stored = zones.map((zone) => {
     const postalCodes: string[] = [];
     for (const raw of zone.postalCodes) {
@@ -793,6 +796,7 @@ const toPostalZones = (zones: NonNullable<UpdateDeliveryInput["postalZones"]>): 
       name: zone.name,
       postalCodes,
       fee: Number(zone.fee),
+      ...(zone.enabled === false ? { enabled: false } : {}),
     };
   });
   const duplicated = findDuplicatedPostalCodeEntries(stored);
@@ -819,7 +823,8 @@ export async function updateDelivery(
 ) {
   if (!hasField(input)) throw settingsErrors.nothingToUpdate();
   // Checked before the lock: the lock only covers the write.
-  const postalZones = input.postalZones === undefined ? undefined : toPostalZones(input.postalZones);
+  const postalZones =
+    input.postalZones === undefined ? undefined : toPostalZones(input.postalZones);
   const settings = await writeUnderLock(actor, "delivery", options.confirm, async (row, tx) => {
     const settings = settingsOf(row);
     const stored = storedDelivery(settings);

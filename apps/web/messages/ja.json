@@ -3299,7 +3299,10 @@
           "outboundAddressNotChosen": "リストから配送先住所を選択するか、地図上で指定してください。",
           "returnAddressNotChosen": "リストから回収先住所を選択するか、地図上で指定してください。",
           "savings": "貯蓄",
-          "deliveryFee": "配送料"
+          "deliveryFee": "配送料",
+          "zoneNotServed": "郵便番号 {postalCode} は配送ゾーン外です",
+          "postalCodeUnknown": "この住所の郵便番号を特定できませんでした",
+          "postalCode": "郵便番号"
         }
       },
       "contract": {
@@ -3611,9 +3614,13 @@
           "feeLabel": "配達料",
           "tariff": "料金表：{distance} km で {amount}",
           "applyTariff": "適用",
-          "offer": "無料にする"
+          "offer": "無料にする",
+          "acceptedZone": "ゾーン外への配送を承諾しました。",
+          "outsideZones": "ゾーン外（{postalCode}）"
         },
-        "deliveryMinimumBadge": "最低 {amount}"
+        "deliveryMinimumBadge": "最低 {amount}",
+        "deliveryZoneNotServed": "郵便番号 {postalCode} はどの配送ゾーンにも含まれません",
+        "deliveryPostalCodeUnknown": "この住所の郵便番号を特定できませんでした"
       },
       "rejectDialog": {
         "title": "リクエストを拒否する",
@@ -6796,6 +6803,33 @@
           "testAddressDescription": "顧客の住所を入力して実際の距離を計算します",
           "testAddressPlaceholder": "住所を検索してください...",
           "calculatedDistance": "計算された距離"
+        },
+        "pricingMode": "料金方式",
+        "pricingModeDistance": "距離による",
+        "pricingModeDistanceDescription": "走行キロメートルごとの料金",
+        "pricingModeZones": "郵便番号ゾーン別",
+        "pricingModeZonesDescription": "ゾーンごとに予約1件あたり定額",
+        "errorNoZone": "ゾーンを1つ以上追加してください。",
+        "errorName": "各ゾーンに名前を付けてください。",
+        "errorFee": "各ゾーンに0〜10,000の料金を入力してください。",
+        "errorInvalid": "郵便番号でもプレフィックスでもありません：{codes}",
+        "errorNoCode": "各ゾーンに郵便番号を1つ以上追加してください。",
+        "errorTooMany": "1つのゾーンに登録できるコードは最大{max}件です。",
+        "errorDuplicated": "複数回登録されています：{codes}",
+        "zones": {
+          "help": "各ゾーンには予約全体（配送と返却の合計）に対する定額料金があります。2つの住所が異なるゾーンにある場合は、高い方の料金が適用されます。開いているどのゾーンにも含まれない郵便番号には配送しません。",
+          "empty": "ゾーンがまだありません。1つ追加して配送を始めましょう。",
+          "untitled": "ゾーン {number}",
+          "enabled": "開放中",
+          "disabled": "停止中",
+          "remove": "ゾーンを削除",
+          "name": "名前",
+          "fee": "料金",
+          "codes": "郵便番号",
+          "codesHelp": "コードはカンマまたは改行で区切ります。* で終わるコードは、同じ文字で始まるすべてのコードを対象にします（76* は県全体）。最も詳細なコードが優先されます。",
+          "add": "ゾーンを追加",
+          "namePlaceholder": "Rouen",
+          "codesPlaceholder": "76000, 76100, 27*"
         }
       },
       "inspection": {
@@ -10185,7 +10219,11 @@
         "rateLimited": "試行回数が多すぎます。数分後にもう一度お試しください。予約はすぐにできます。"
       },
       "googleRating": "Google評価 {rating}/5",
-      "googleRatingWithCount": "Google評価 {rating}/5 · {count}件のレビュー"
+      "googleRatingWithCount": "Google評価 {rating}/5 · {count}件のレビュー",
+      "deliveryZonesFrom": "{price}から",
+      "deliveryZonesSummary": "配送料はゾーンで決まります",
+      "deliveryZoneNotServed": "申し訳ありません。郵便番号 {postalCode} には配送できません",
+      "deliveryPostalCodeUnknown": "この住所の郵便番号が見つかりませんでした。より詳細な住所を選択してください。"
     },
     "confirmation": {
       "title": "予約確定しました！",
@@ -11810,7 +11848,9 @@
       "unitReturned": "このユニットは返却済みのため、外したり交換したりできません。先に返却を取り消してください。",
       "tooManyUnits": "この明細でまだ貸出中の数量より多くのユニットが割り当てられています。"
     },
-    "nativeAppPurchaseUnavailable": "この操作はアプリではご利用いただけません。"
+    "nativeAppPurchaseUnavailable": "この操作はアプリではご利用いただけません。",
+    "deliveryZoneNotServed": "郵便番号 {postalCode} には配送できません",
+    "deliveryPostalCodeUnknown": "配送先住所の郵便番号を特定できませんでした"
   },
   "welcome": {
     "hello": "Louez へようこそ、{name}さん",

@@ -3253,7 +3253,10 @@
           "outboundAddressNotChosen": "Kies het afleveradres uit de lijst of plaats het op de kaart.",
           "returnAddressNotChosen": "Kies het ophaaladres uit de lijst of plaats het op de kaart.",
           "savings": "Besparing",
-          "deliveryFee": "Bezorgkosten"
+          "deliveryFee": "Bezorgkosten",
+          "zoneNotServed": "Postcode {postalCode} valt buiten uw bezorgzones",
+          "postalCodeUnknown": "De postcode van dit adres kon niet worden bepaald",
+          "postalCode": "Postcode"
         }
       },
       "contract": {
@@ -3565,9 +3568,13 @@
           "feeLabel": "Bezorgkosten",
           "tariff": "Je tarief: {amount} voor {distance} km",
           "applyTariff": "Toepassen",
-          "offer": "Aanbieden"
+          "offer": "Aanbieden",
+          "acceptedZone": "Bezorging buiten uw zones, geaccepteerd.",
+          "outsideZones": "Buiten uw zones ({postalCode})"
         },
-        "deliveryMinimumBadge": "Min. {amount}"
+        "deliveryMinimumBadge": "Min. {amount}",
+        "deliveryZoneNotServed": "Postcode {postalCode} valt in geen enkele bezorgzone",
+        "deliveryPostalCodeUnknown": "De postcode van dit adres kon niet worden bepaald"
       },
       "rejectDialog": {
         "title": "Aanvraag afwijzen",
@@ -6658,6 +6665,33 @@
           "testAddressDescription": "Voer een klantadres in om de werkelijke afstand te berekenen",
           "testAddressPlaceholder": "Zoek een adres...",
           "calculatedDistance": "Berekende afstand"
+        },
+        "pricingMode": "Prijsmethode",
+        "pricingModeDistance": "Op afstand",
+        "pricingModeDistanceDescription": "Prijs per gereden kilometer",
+        "pricingModeZones": "Per postcodezone",
+        "pricingModeZonesDescription": "Eén vast tarief per reservering, afhankelijk van de zone",
+        "errorNoZone": "Voeg minstens één zone toe.",
+        "errorName": "Geef elke zone een naam.",
+        "errorFee": "Voer voor elke zone een tarief tussen 0 en 10.000 in.",
+        "errorInvalid": "Geen postcode of voorvoegsel: {codes}",
+        "errorNoCode": "Voeg minstens één postcode toe aan elke zone.",
+        "errorTooMany": "Een zone bevat maximaal {max} codes.",
+        "errorDuplicated": "Meerdere keren vermeld: {codes}",
+        "zones": {
+          "help": "Elke zone heeft één vast tarief voor de hele reservering (bezorging en retour samen). Liggen de twee adressen in verschillende zones, dan geldt het hoogste tarief. Een postcode buiten alle open zones wordt niet beleverd.",
+          "empty": "Nog geen zone. Voeg er een toe om te beginnen met bezorgen.",
+          "untitled": "Zone {number}",
+          "enabled": "Open",
+          "disabled": "Gesloten",
+          "remove": "Zone verwijderen",
+          "name": "Naam",
+          "fee": "Tarief",
+          "codes": "Postcodes",
+          "codesHelp": "Scheid codes met komma's of regeleinden. Een code die eindigt op * dekt alle codes die hetzelfde beginnen: 76* is het hele departement. De meest nauwkeurige code wint.",
+          "add": "Zone toevoegen",
+          "namePlaceholder": "Rouen",
+          "codesPlaceholder": "76000, 76100, 27*"
         }
       },
       "inspection": {
@@ -10185,7 +10219,11 @@
         "rateLimited": "Te veel pogingen: probeer het over een paar minuten opnieuw. U kunt meteen reserveren."
       },
       "googleRating": "{rating}/5 op Google",
-      "googleRatingWithCount": "{rating}/5 op Google · {count} beoordelingen"
+      "googleRatingWithCount": "{rating}/5 op Google · {count} beoordelingen",
+      "deliveryZonesFrom": "Vanaf {price}",
+      "deliveryZonesSummary": "Bezorging per zone geprijsd",
+      "deliveryZoneNotServed": "Helaas, we bezorgen niet in postcode {postalCode}",
+      "deliveryPostalCodeUnknown": "We konden de postcode van dit adres niet vinden. Kies een nauwkeuriger adres."
     },
     "confirmation": {
       "title": "Reservering bevestigd!",
@@ -11810,7 +11848,9 @@
       "unitReturned": "Deze eenheid is al geretourneerd en kan niet worden verwijderd of vervangen. Annuleer eerst de retour.",
       "tooManyUnits": "Er zijn meer eenheden toegewezen dan er op deze regel nog uit zijn."
     },
-    "nativeAppPurchaseUnavailable": "Deze actie is niet beschikbaar in de app."
+    "nativeAppPurchaseUnavailable": "Deze actie is niet beschikbaar in de app.",
+    "deliveryZoneNotServed": "We bezorgen niet in postcode {postalCode}",
+    "deliveryPostalCodeUnknown": "De postcode van het bezorgadres kon niet worden bepaald"
   },
   "welcome": {
     "hello": "Welkom bij Louez, {name}",
