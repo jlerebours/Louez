@@ -134,6 +134,13 @@ export const CheckoutDeliveryStep = withForm({
     const isDeliveryFree =
       delivery.isDeliveryIncluded || isFreeDelivery(subtotal, deliverySettings);
     const pricePerKm = formatMoney(deliverySettings.pricePerKm);
+    const isZonePricing = delivery.isZonePricing;
+    // "From X": the lowest fee of the zones the store serves.
+    const cheapestZoneFee = Math.min(
+      ...(deliverySettings.postalZones ?? [])
+        .filter((zone) => zone.enabled !== false)
+        .map((zone) => zone.fee),
+    );
     const deliveryPrice = delivery.isDeliveryIncluded
       ? t("included")
       : !delivery.isDeliveryAmountEligible && deliverySettings.minimumOrderAmountForDelivery != null
@@ -142,7 +149,9 @@ export const CheckoutDeliveryStep = withForm({
           })
         : isDeliveryFree
           ? t("free")
-          : t("pricePerKm", { price: pricePerKm });
+          : isZonePricing
+            ? t("deliveryZonesFrom", { price: formatMoney(cheapestZoneFee) })
+            : t("pricePerKm", { price: pricePerKm });
 
     const returnScope: ReturnScope = delivery.isReturnSameAsPickup
       ? "same"
@@ -184,7 +193,23 @@ export const CheckoutDeliveryStep = withForm({
       const fee = isOutbound ? delivery.outboundFee : delivery.returnFee;
       const error = isOutbound ? delivery.outboundError : delivery.returnError;
 
-      if (method !== "address" || distance === null || error) return null;
+      if (method !== "address" || error) return null;
+
+      if (isZonePricing) {
+        // One forfait per booking: it is shown with the outbound leg.
+        const postalCode = (isOutbound ? delivery.outboundAddress : delivery.returnAddress)
+          .postalCode;
+        if (!postalCode) return null;
+        if (!isOutbound) return postalCode;
+        const forfait = delivery.isDeliveryIncluded
+          ? t("included")
+          : fee === 0
+            ? t("free")
+            : formatMoney(fee);
+        return `${postalCode} · ${forfait}`;
+      }
+
+      if (distance === null) return null;
 
       const price = delivery.isDeliveryIncluded
         ? t("included")
@@ -217,7 +242,7 @@ export const CheckoutDeliveryStep = withForm({
         originLabel: storeLabel,
         customerPosition: position,
         customerLabel: t("yourPosition"),
-        maximumDistance: deliverySettings.maximumDistance,
+        maximumDistance: isZonePricing ? null : deliverySettings.maximumDistance,
       });
 
       return (
@@ -252,6 +277,7 @@ export const CheckoutDeliveryStep = withForm({
       isDeliveryFree,
       maximumDistance: deliverySettings.maximumDistance,
       pricePerKm,
+      isZonePricing,
     };
 
     return (

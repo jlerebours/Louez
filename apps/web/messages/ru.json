@@ -3302,7 +3302,10 @@
           "outboundAddressNotChosen": "Выберите адрес доставки из списка или отметьте его на карте.",
           "returnAddressNotChosen": "Выберите адрес, откуда забрать оборудование, из списка или отметьте его на карте.",
           "savings": "Экономия",
-          "deliveryFee": "Стоимость доставки"
+          "deliveryFee": "Стоимость доставки",
+          "zoneNotServed": "Почтовый индекс {postalCode} вне ваших зон доставки",
+          "postalCodeUnknown": "Не удалось определить почтовый индекс этого адреса",
+          "postalCode": "Почтовый индекс"
         }
       },
       "contract": {
@@ -3614,9 +3617,13 @@
           "feeLabel": "Стоимость доставки",
           "tariff": "Ваш тариф: {amount} за {distance} км",
           "applyTariff": "Применить",
-          "offer": "Подарить"
+          "offer": "Подарить",
+          "acceptedZone": "Доставка вне ваших зон принята.",
+          "outsideZones": "Вне ваших зон ({postalCode})"
         },
-        "deliveryMinimumBadge": "Мин. {amount}"
+        "deliveryMinimumBadge": "Мин. {amount}",
+        "deliveryZoneNotServed": "Почтовый индекс {postalCode} не входит ни в одну зону доставки",
+        "deliveryPostalCodeUnknown": "Не удалось определить почтовый индекс этого адреса"
       },
       "rejectDialog": {
         "title": "Отклонить запрос",
@@ -6803,6 +6810,33 @@
           "testAddressDescription": "Введите адрес клиента, чтобы рассчитать фактическое расстояние",
           "testAddressPlaceholder": "Искать адрес...",
           "calculatedDistance": "Расчетное расстояние"
+        },
+        "pricingMode": "Способ расчёта цены",
+        "pricingModeDistance": "По расстоянию",
+        "pricingModeDistanceDescription": "Цена за пройденный километр",
+        "pricingModeZones": "По зонам почтовых индексов",
+        "pricingModeZonesDescription": "Один фиксированный тариф за бронирование в зависимости от зоны",
+        "errorNoZone": "Добавьте хотя бы одну зону.",
+        "errorName": "Дайте название каждой зоне.",
+        "errorFee": "Укажите для каждой зоны тариф от 0 до 10 000.",
+        "errorInvalid": "Не почтовый индекс и не префикс: {codes}",
+        "errorNoCode": "Добавьте хотя бы один почтовый индекс в каждую зону.",
+        "errorTooMany": "В зоне может быть не более {max} кодов.",
+        "errorDuplicated": "Указано несколько раз: {codes}",
+        "zones": {
+          "help": "У каждой зоны один фиксированный тариф на всё бронирование (доставка и возврат вместе). Если два адреса находятся в разных зонах, применяется более высокий тариф. Индекс вне всех открытых зон не обслуживается.",
+          "empty": "Зон пока нет. Добавьте одну, чтобы начать доставку.",
+          "untitled": "Зона {number}",
+          "enabled": "Открыта",
+          "disabled": "Закрыта",
+          "remove": "Удалить зону",
+          "name": "Название",
+          "fee": "Тариф",
+          "codes": "Почтовые индексы",
+          "codesHelp": "Разделяйте коды запятыми или переносами строк. Код, оканчивающийся на *, охватывает все коды с тем же началом: 76* — весь департамент. Побеждает самый точный код.",
+          "add": "Добавить зону",
+          "namePlaceholder": "Rouen",
+          "codesPlaceholder": "76000, 76100, 27*"
         }
       },
       "inspection": {
@@ -10193,7 +10227,11 @@
         "rateLimited": "Слишком много попыток: повторите через несколько минут. Забронировать можно сразу."
       },
       "googleRating": "{rating}/5 в Google",
-      "googleRatingWithCount": "{rating}/5 в Google · {count} отзывов"
+      "googleRatingWithCount": "{rating}/5 в Google · {count} отзывов",
+      "deliveryZonesFrom": "От {price}",
+      "deliveryZonesSummary": "Стоимость доставки зависит от зоны",
+      "deliveryZoneNotServed": "К сожалению, мы не доставляем по почтовому индексу {postalCode}",
+      "deliveryPostalCodeUnknown": "Не удалось найти почтовый индекс этого адреса. Выберите более точный адрес."
     },
     "confirmation": {
       "title": "Бронирование подтверждено!",
@@ -11818,7 +11856,9 @@
       "unitReturned": "Эта единица уже возвращена, её нельзя убрать или заменить. Сначала отмените её возврат.",
       "tooManyUnits": "Назначено больше единиц, чем ещё выдано по этой позиции."
     },
-    "nativeAppPurchaseUnavailable": "Это действие недоступно в приложении."
+    "nativeAppPurchaseUnavailable": "Это действие недоступно в приложении.",
+    "deliveryZoneNotServed": "Мы не доставляем по почтовому индексу {postalCode}",
+    "deliveryPostalCodeUnknown": "Не удалось определить почтовый индекс адреса доставки"
   },
   "welcome": {
     "hello": "Добро пожаловать в Louez, {name}",

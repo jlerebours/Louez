@@ -3302,7 +3302,10 @@
           "outboundAddressNotChosen": "请从列表中选择配送地址，或在地图上标出。",
           "returnAddressNotChosen": "请从列表中选择取回地址，或在地图上标出。",
           "savings": "储蓄",
-          "deliveryFee": "送货费"
+          "deliveryFee": "送货费",
+          "zoneNotServed": "邮政编码 {postalCode} 不在您的配送区域内",
+          "postalCodeUnknown": "无法确定该地址的邮政编码",
+          "postalCode": "邮政编码"
         }
       },
       "contract": {
@@ -3614,9 +3617,13 @@
           "feeLabel": "配送费",
           "tariff": "你的费率：{distance} 公里 {amount}",
           "applyTariff": "应用",
-          "offer": "免费赠送"
+          "offer": "免费赠送",
+          "acceptedZone": "已接受区域外配送。",
+          "outsideZones": "区域外（{postalCode}）"
         },
-        "deliveryMinimumBadge": "最低 {amount}"
+        "deliveryMinimumBadge": "最低 {amount}",
+        "deliveryZoneNotServed": "邮政编码 {postalCode} 不在任何配送区域内",
+        "deliveryPostalCodeUnknown": "无法确定该地址的邮政编码"
       },
       "rejectDialog": {
         "title": "拒绝申请",
@@ -6803,6 +6810,33 @@
           "testAddressDescription": "输入客户地址即可计算实际距离",
           "testAddressPlaceholder": "搜索地址...",
           "calculatedDistance": "计算距离"
+        },
+        "pricingMode": "计价方式",
+        "pricingModeDistance": "按距离",
+        "pricingModeDistanceDescription": "按行驶公里数计价",
+        "pricingModeZones": "按邮政编码区域",
+        "pricingModeZonesDescription": "按区域对每次预订收取固定费用",
+        "errorNoZone": "请至少添加一个区域。",
+        "errorName": "请为每个区域命名。",
+        "errorFee": "请为每个区域输入 0 到 10,000 之间的费用。",
+        "errorInvalid": "不是邮政编码或前缀：{codes}",
+        "errorNoCode": "请为每个区域至少添加一个邮政编码。",
+        "errorTooMany": "每个区域最多包含 {max} 个编码。",
+        "errorDuplicated": "重复出现：{codes}",
+        "zones": {
+          "help": "每个区域对整个预订（送达与取回合计）收取一笔固定费用。如果两个地址位于不同区域，则按较高的费用计算。不在任何开放区域内的邮政编码不提供配送。",
+          "empty": "尚无区域。添加一个区域即可开始配送。",
+          "untitled": "区域 {number}",
+          "enabled": "开放",
+          "disabled": "关闭",
+          "remove": "删除区域",
+          "name": "名称",
+          "fee": "费用",
+          "codes": "邮政编码",
+          "codesHelp": "用逗号或换行分隔编码。以 * 结尾的编码覆盖所有以相同字符开头的编码：76* 代表整个省。以最精确的编码为准。",
+          "add": "添加区域",
+          "namePlaceholder": "Rouen",
+          "codesPlaceholder": "76000, 76100, 27*"
         }
       },
       "inspection": {
@@ -10193,7 +10227,11 @@
         "rateLimited": "尝试次数过多：请几分钟后再试。您可以立即预订。"
       },
       "googleRating": "Google 评分 {rating}/5",
-      "googleRatingWithCount": "Google 评分 {rating}/5 · {count} 条评价"
+      "googleRatingWithCount": "Google 评分 {rating}/5 · {count} 条评价",
+      "deliveryZonesFrom": "{price} 起",
+      "deliveryZonesSummary": "配送费按区域计算",
+      "deliveryZoneNotServed": "抱歉，我们不配送到邮政编码 {postalCode}",
+      "deliveryPostalCodeUnknown": "未找到该地址的邮政编码。请选择更精确的地址。"
     },
     "confirmation": {
       "title": "预订已确认！",
@@ -11818,7 +11856,9 @@
       "unitReturned": "此单件已归还，不能移除或替换。请先取消其归还。",
       "tooManyUnits": "分配的单件多于此明细仍在外的数量。"
     },
-    "nativeAppPurchaseUnavailable": "此操作在应用中不可用。"
+    "nativeAppPurchaseUnavailable": "此操作在应用中不可用。",
+    "deliveryZoneNotServed": "我们不配送到邮政编码 {postalCode}",
+    "deliveryPostalCodeUnknown": "无法确定配送地址的邮政编码"
   },
   "welcome": {
     "hello": "欢迎来到 Louez，{name}",

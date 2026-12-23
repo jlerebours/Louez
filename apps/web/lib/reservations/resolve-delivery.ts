@@ -1,12 +1,17 @@
 import { getRouteDistance } from "@louez/api/services";
 import type { DeliverySettings, StoreSettings } from "@louez/types";
-import { getDeliveryAvailability } from "@louez/utils";
+import {
+  checkDeliveryPostalCode,
+  getDeliveryAvailability,
+  isPostalZonePricing,
+  normalizePostalCode,
+} from "@louez/utils";
 import type { CreateReservationDeliveryLegInput } from "@louez/validations";
 
 import { resolveReservationLocationSnapshot } from "@louez/api/services/location-snapshots";
 import { straightLineDistanceKm } from "@/lib/demo/demo-addresses";
 import {
-  calculateTotalDeliveryFee,
+  calculateDeliveryFee,
   isDeliveryOrderAmountEligible,
   validateDelivery,
 } from "@/lib/utils/geo";
@@ -69,6 +74,9 @@ export interface ResolvedDelivery {
   origin: { latitude: number; longitude: number } | null;
   outboundDistanceKm: number | null;
   returnDistanceKm: number | null;
+  /** Zone pricing: the postal code each address leg was priced from, null otherwise. */
+  outboundPostalCode: string | null;
+  returnPostalCode: string | null;
   pickupLocation: LocationSnapshot | null;
   returnLocation: LocationSnapshot | null;
 }
@@ -122,23 +130,36 @@ const refuseLegDistance = (
     : failReservation("errors.returnAddressTooFar", toErrorParams(validation.errorParams));
 };
 
+/** The postal code an address leg is priced from: the one of the address the customer chose. */
+const legPostalCode = (leg: CreateReservationDeliveryLegInput | undefined): string | null =>
+  normalizePostalCode(leg?.postalCode) || null;
+
+/** A leg whose postal code is in no zone (or unknown), refused as checkout says it; null when served. */
+const refuseLegZone = (
+  postalCode: string | null,
+  settings: DeliverySettings,
+): ReservationFailure | null => {
+  const check = checkDeliveryPostalCode(postalCode, settings.postalZones);
+  return check.valid ? null : failReservation(check.errorKey, check.errorParams);
+};
+
 /** The fee of the measured legs: none when the store includes delivery, else its tariff's. */
 const feeOfLegs = ({
-  outboundDistanceKm,
-  returnDistanceKm,
+  outbound,
+  return: returnLeg,
   settings,
   isIncluded,
   subtotal,
 }: {
-  outboundDistanceKm: number | null;
-  returnDistanceKm: number | null;
+  outbound: { distanceKm: number | null; postalCode: string | null } | null;
+  return: { distanceKm: number | null; postalCode: string | null } | null;
   settings: DeliverySettings;
   isIncluded: boolean;
   subtotal: number;
 }): number =>
   isIncluded
     ? 0
-    : calculateTotalDeliveryFee(outboundDistanceKm, returnDistanceKm, settings, subtotal).totalFee;
+    : calculateDeliveryFee({ outbound, return: returnLeg }, settings, subtotal).totalFee;
 
 const toCents = (amount: number): number => Math.round(amount * 100);
 
@@ -207,6 +228,9 @@ export const resolveDelivery = async ({
   let origin: ResolvedDelivery["origin"] = null;
   let outboundDistanceKm: number | null = null;
   let returnDistanceKm: number | null = null;
+  let outboundPostalCode: string | null = null;
+  let returnPostalCode: string | null = null;
+  const isZonePricing = isPostalZonePricing(settings);
 
   // The policy lets an address leg through only while the store delivers:
   // delivery on, and its coordinates set and on the map.
@@ -232,35 +256,54 @@ export const resolveDelivery = async ({
       );
     }
 
-    // Legs are routed one after the other: an outbound address beyond the
-    // radius is reported before the return leg costs a routing call.
-    if (outboundAddress) {
-      const outbound = await routeDistance({
-        originLatitude: storeLatitude,
-        originLongitude: storeLongitude,
-        destinationLatitude: outboundAddress.latitude,
-        destinationLongitude: outboundAddress.longitude,
-      });
-      outboundDistanceKm = outbound.distanceKm;
-      const tooFar = refuseLegDistance("outbound", outboundDistanceKm, settings);
-      if (tooFar) return tooFar;
-    }
+    if (isZonePricing) {
+      // Priced by postal code: no routing call, no radius. A code outside
+      // every zone is not delivered; an outbound refusal comes first.
+      if (outboundAddress?.ok) {
+        outboundPostalCode = legPostalCode(outboundLeg);
+        const unserved = refuseLegZone(outboundPostalCode, settings);
+        if (unserved) return unserved;
+      }
+      if (returnAddress?.ok) {
+        returnPostalCode = legPostalCode(returnLeg);
+        const unserved = refuseLegZone(returnPostalCode, settings);
+        if (unserved) return unserved;
+      }
+    } else {
+      // Legs are routed one after the other: an outbound address beyond the
+      // radius is reported before the return leg costs a routing call.
+      if (outboundAddress) {
+        const outbound = await routeDistance({
+          originLatitude: storeLatitude,
+          originLongitude: storeLongitude,
+          destinationLatitude: outboundAddress.latitude,
+          destinationLongitude: outboundAddress.longitude,
+        });
+        outboundDistanceKm = outbound.distanceKm;
+        const tooFar = refuseLegDistance("outbound", outboundDistanceKm, settings);
+        if (tooFar) return tooFar;
+      }
 
-    if (returnAddress) {
-      const inbound = await routeDistance({
-        originLatitude: storeLatitude,
-        originLongitude: storeLongitude,
-        destinationLatitude: returnAddress.latitude,
-        destinationLongitude: returnAddress.longitude,
-      });
-      returnDistanceKm = inbound.distanceKm;
-      const tooFar = refuseLegDistance("return", returnDistanceKm, settings);
-      if (tooFar) return tooFar;
+      if (returnAddress) {
+        const inbound = await routeDistance({
+          originLatitude: storeLatitude,
+          originLongitude: storeLongitude,
+          destinationLatitude: returnAddress.latitude,
+          destinationLongitude: returnAddress.longitude,
+        });
+        returnDistanceKm = inbound.distanceKm;
+        const tooFar = refuseLegDistance("return", returnDistanceKm, settings);
+        if (tooFar) return tooFar;
+      }
     }
 
     fee = feeOfLegs({
-      outboundDistanceKm,
-      returnDistanceKm,
+      outbound: hasOutboundDelivery
+        ? { distanceKm: outboundDistanceKm, postalCode: outboundPostalCode }
+        : null,
+      return: hasReturnDelivery
+        ? { distanceKm: returnDistanceKm, postalCode: returnPostalCode }
+        : null,
       settings,
       isIncluded: isDeliveryIncluded,
       subtotal,
@@ -281,6 +324,8 @@ export const resolveDelivery = async ({
       origin,
       outboundDistanceKm,
       returnDistanceKm,
+      outboundPostalCode,
+      returnPostalCode,
       pickupLocation,
       returnLocation,
     },
@@ -328,7 +373,13 @@ export const confirmDelivery = ({
   delivery: DeliveryLegMethods;
   resolved: Pick<
     ResolvedDelivery,
-    "hasAnyDelivery" | "fee" | "origin" | "outboundDistanceKm" | "returnDistanceKm"
+    | "hasAnyDelivery"
+    | "fee"
+    | "origin"
+    | "outboundDistanceKm"
+    | "returnDistanceKm"
+    | "outboundPostalCode"
+    | "returnPostalCode"
   >;
   /** The rental subtotal the fee was computed from (free delivery above a threshold). */
   subtotal: number;
@@ -352,20 +403,37 @@ export const confirmDelivery = ({
   ) {
     return failReservation("errors.deliveryTermsChanged");
   }
-  const outboundTooFar =
-    resolved.outboundDistanceKm === null
+  const outbound =
+    resolved.outboundDistanceKm === null && resolved.outboundPostalCode === null
       ? null
-      : refuseLegDistance("outbound", resolved.outboundDistanceKm, settings);
-  if (outboundTooFar) return outboundTooFar;
-  const returnTooFar =
-    resolved.returnDistanceKm === null
+      : { distanceKm: resolved.outboundDistanceKm, postalCode: resolved.outboundPostalCode };
+  const returnLeg =
+    resolved.returnDistanceKm === null && resolved.returnPostalCode === null
       ? null
-      : refuseLegDistance("return", resolved.returnDistanceKm, settings);
-  if (returnTooFar) return returnTooFar;
+      : { distanceKm: resolved.returnDistanceKm, postalCode: resolved.returnPostalCode };
+
+  if (isPostalZonePricing(settings)) {
+    // The codes measured before the lock, in a zone the store still serves.
+    const outboundUnserved = outbound ? refuseLegZone(outbound.postalCode, settings) : null;
+    if (outboundUnserved) return outboundUnserved;
+    const returnUnserved = returnLeg ? refuseLegZone(returnLeg.postalCode, settings) : null;
+    if (returnUnserved) return returnUnserved;
+  } else {
+    const outboundTooFar =
+      resolved.outboundDistanceKm === null
+        ? null
+        : refuseLegDistance("outbound", resolved.outboundDistanceKm, settings);
+    if (outboundTooFar) return outboundTooFar;
+    const returnTooFar =
+      resolved.returnDistanceKm === null
+        ? null
+        : refuseLegDistance("return", resolved.returnDistanceKm, settings);
+    if (returnTooFar) return returnTooFar;
+  }
 
   const fee = feeOfLegs({
-    outboundDistanceKm: resolved.outboundDistanceKm,
-    returnDistanceKm: resolved.returnDistanceKm,
+    outbound,
+    return: returnLeg,
     settings,
     isIncluded: availability.deliveryIncluded,
     subtotal,

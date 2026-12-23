@@ -11,6 +11,7 @@ import {
   DEFAULT_CONTRACT_SIGNATURE_MODE,
   type BusinessHours,
   type DaySchedule,
+  type DeliveryPostalZone,
   type DeliverySettings,
   type SeasonalBusinessHours,
   type StoreSettings,
@@ -26,6 +27,8 @@ import {
   isSupportedCurrency,
   normalizeDaySchedule,
   WEEK_DAYS,
+  findDuplicatedPostalCodeEntries,
+  normalizePostalCodeEntry,
 } from "@louez/utils";
 import { DEFAULT_CANCELLATION_POLICY, defaultBusinessHours } from "@louez/validations";
 import { and, asc, count, desc, eq } from "drizzle-orm";
@@ -304,6 +307,14 @@ export const toDeliveryView = (settings: StoreSettings) => {
     mode: delivery.mode ?? "optional",
     multiLocationEnabled: delivery.multiLocationEnabled ?? false,
     perProductDeliveryModeEnabled: delivery.perProductDeliveryModeEnabled ?? false,
+    pricingMode: delivery.pricingMode ?? "distance",
+    postalZones: (delivery.postalZones ?? []).map((zone) => ({
+      id: zone.id,
+      name: zone.name,
+      postalCodes: zone.postalCodes,
+      fee: toDecimal(zone.fee),
+      enabled: zone.enabled !== false,
+    })),
     pricePerKm: toDecimal(delivery.pricePerKm),
     minimumFee: toDecimal(delivery.minimumFee),
     maximumDistanceKm: delivery.maximumDistance,
@@ -750,6 +761,8 @@ const DELIVERY_KEYS = [
   "mode",
   "multiLocationEnabled",
   "perProductDeliveryModeEnabled",
+  "pricingMode",
+  "postalZones",
   "pricePerKm",
   "minimumFee",
   "maximumDistance",
@@ -758,6 +771,45 @@ const DELIVERY_KEYS = [
 ] as const satisfies readonly (keyof DeliverySettings)[];
 
 const parseMoney = (value: string | null) => (value === null ? null : Number(value));
+
+/**
+ * The zones an update sends, as stored: codes in their comparable form, a new
+ * zone given an id. A code that is neither exact nor a prefix, or listed
+ * twice (within a zone or across zones), is refused: a code must lead to one fee.
+ */
+const toPostalZones = (
+  zones: NonNullable<UpdateDeliveryInput["postalZones"]>,
+): DeliveryPostalZone[] => {
+  const stored = zones.map((zone) => {
+    const postalCodes: string[] = [];
+    for (const raw of zone.postalCodes) {
+      const entry = normalizePostalCodeEntry(raw);
+      if (!entry) {
+        throw settingsErrors.rangeInvalid(
+          `"${raw}" is not a postal code: send exact codes (76000) or a prefix ending in * (76*).`,
+        );
+      }
+      postalCodes.push(entry);
+    }
+    return {
+      id: zone.id ?? nanoid(),
+      name: zone.name,
+      postalCodes,
+      fee: Number(zone.fee),
+      ...(zone.enabled === false ? { enabled: false } : {}),
+    };
+  });
+  const duplicated = findDuplicatedPostalCodeEntries(stored);
+  if (duplicated.length > 0) {
+    throw settingsErrors.rangeInvalid(
+      `Each postal code may be listed once: ${duplicated.join(", ")} appear more than once.`,
+    );
+  }
+  if (new Set(stored.map((zone) => zone.id)).size !== stored.length) {
+    throw settingsErrors.rangeInvalid("Each zone needs its own id.");
+  }
+  return stored;
+};
 
 /**
  * Delivery to the customer's address: its mode and fees. Every field is a
@@ -770,6 +822,9 @@ export async function updateDelivery(
   options: { confirm?: ConfirmStep<SettingsPreview> } = {},
 ) {
   if (!hasField(input)) throw settingsErrors.nothingToUpdate();
+  // Checked before the lock: the lock only covers the write.
+  const postalZones =
+    input.postalZones === undefined ? undefined : toPostalZones(input.postalZones);
   const settings = await writeUnderLock(actor, "delivery", options.confirm, async (row, tx) => {
     const settings = settingsOf(row);
     const stored = storedDelivery(settings);
@@ -778,6 +833,8 @@ export async function updateDelivery(
       mode: stored.mode ?? "optional",
       multiLocationEnabled: stored.multiLocationEnabled ?? false,
       perProductDeliveryModeEnabled: stored.perProductDeliveryModeEnabled ?? false,
+      pricingMode: stored.pricingMode ?? "distance",
+      postalZones: stored.postalZones ?? [],
       minimumOrderAmountForDelivery: stored.minimumOrderAmountForDelivery ?? null,
     };
     const next: DeliverySettings = {
@@ -786,6 +843,8 @@ export async function updateDelivery(
       perProductDeliveryModeEnabled:
         input.perProductDeliveryModeEnabled ?? current.perProductDeliveryModeEnabled,
       mode: input.mode ?? current.mode,
+      pricingMode: input.pricingMode ?? current.pricingMode ?? "distance",
+      postalZones: postalZones ?? current.postalZones ?? [],
       pricePerKm: input.pricePerKm !== undefined ? Number(input.pricePerKm) : current.pricePerKm,
       minimumFee: input.minimumFee !== undefined ? Number(input.minimumFee) : current.minimumFee,
       maximumDistance:
@@ -801,6 +860,11 @@ export async function updateDelivery(
     };
     if (next.enabled && (!row.latitude || !row.longitude)) {
       throw settingsErrors.coordinatesRequired();
+    }
+    if (next.pricingMode === "postal_zones" && (next.postalZones ?? []).length === 0) {
+      throw settingsErrors.rangeInvalid(
+        "Pricing by postal code needs at least one zone: send postalZones with pricingMode postal_zones.",
+      );
     }
     const changes = diff(
       current as unknown as Record<string, unknown>,

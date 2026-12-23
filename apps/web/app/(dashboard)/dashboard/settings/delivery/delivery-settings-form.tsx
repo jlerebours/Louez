@@ -39,14 +39,66 @@ import { apiErrorKey } from "@/lib/orpc/errors";
 import { orpc } from "@/lib/orpc/react";
 import { FloatingSaveBar } from "@/components/dashboard/floating-save-bar";
 import { SettingsRow, SettingsSection } from "@/components/dashboard/settings-section";
-import { formatCurrency } from "@louez/utils";
+import {
+  MAX_DELIVERY_POSTAL_ZONES,
+  MAX_POSTAL_CODES_PER_ZONE,
+  findDuplicatedPostalCodeEntries,
+  formatCurrency,
+  parsePostalCodeEntries,
+} from "@louez/utils";
 import type { StoreSettings, DeliverySettings } from "@louez/types";
 import { useAppForm } from "@/hooks/form/form";
 import { useUnsavedChanges } from "@/hooks/form/use-unsaved-changes";
 import { getFieldError } from "@/hooks/form/form-context";
 import { RootError } from "@/components/form/root-error";
+import { DeliveryZonesEditor, type DeliveryZoneDraft } from "./delivery-zones-editor";
 
 const DELIVERY_MODES = ["optional", "required", "included"] as const;
+const PRICING_MODES = ["distance", "postal_zones"] as const;
+
+/** A fee as typed: `12`, `12.5` or `12,50`; null when it is not an amount. */
+const parseZoneFee = (value: string): number | null => {
+  const parsed = Number.parseFloat(value.replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const zoneDraftsOf = (zones: DeliverySettings["postalZones"]): DeliveryZoneDraft[] =>
+  (zones ?? []).map((zone) => ({
+    key: zone.id,
+    id: zone.id,
+    name: zone.name,
+    enabled: zone.enabled !== false,
+    codes: zone.postalCodes.join(", "),
+    fee: String(zone.fee),
+  }));
+
+/** What is wrong with the zones, by row (the row's key) and for the list; empty when all is well. */
+const checkZoneDrafts = (
+  zones: DeliveryZoneDraft[],
+  t: (key: string, params?: Record<string, string | number>) => string,
+): { list?: string; rows: Record<string, string> } => {
+  const rows: Record<string, string> = {};
+  let list: string | undefined;
+  if (zones.length === 0) list = t("errorNoZone");
+  zones.forEach((zone) => {
+    const { entries, invalid } = parsePostalCodeEntries(zone.codes);
+    const fee = parseZoneFee(zone.fee);
+    if (!zone.name.trim()) rows[zone.key] = t("errorName");
+    else if (fee === null || fee < 0 || fee > 10000) rows[zone.key] = t("errorFee");
+    else if (invalid.length > 0) rows[zone.key] = t("errorInvalid", { codes: invalid.join(", ") });
+    else if (entries.length === 0) rows[zone.key] = t("errorNoCode");
+    else if (entries.length > MAX_POSTAL_CODES_PER_ZONE) {
+      rows[zone.key] = t("errorTooMany", { max: MAX_POSTAL_CODES_PER_ZONE });
+    }
+  });
+  if (!list) {
+    const duplicated = findDuplicatedPostalCodeEntries(
+      zones.map((zone) => ({ postalCodes: parsePostalCodeEntries(zone.codes).entries })),
+    );
+    if (duplicated.length > 0) list = t("errorDuplicated", { codes: duplicated.join(", ") });
+  }
+  return { list, rows };
+};
 
 const createDeliverySettingsSchema = (
   t: (key: string, params?: Record<string, string | number | Date>) => string,
@@ -56,6 +108,17 @@ const createDeliverySettingsSchema = (
     multiLocationEnabled: z.boolean(),
     perProductDeliveryModeEnabled: z.boolean(),
     mode: z.enum(DELIVERY_MODES),
+    pricingMode: z.enum(PRICING_MODES),
+    postalZones: z.array(
+      z.object({
+        key: z.string(),
+        id: z.string().optional(),
+        name: z.string(),
+        enabled: z.boolean(),
+        codes: z.string(),
+        fee: z.string(),
+      }),
+    ),
     pricePerKm: z
       .number()
       .min(0, t("minValue", { min: 0 }))
@@ -154,12 +217,17 @@ export const DeliverySettingsForm = ({
   };
 
   const [rootError, setRootError] = useState<string | null>(null);
+  const [zoneErrors, setZoneErrors] = useState<{ list?: string; rows: Record<string, string> }>({
+    rows: {},
+  });
   const form = useAppForm({
     defaultValues: {
       enabled: currentDelivery.enabled,
       multiLocationEnabled: currentDelivery.multiLocationEnabled ?? false,
       perProductDeliveryModeEnabled: currentDelivery.perProductDeliveryModeEnabled ?? false,
       mode: currentDelivery.mode || "optional",
+      pricingMode: currentDelivery.pricingMode ?? "distance",
+      postalZones: zoneDraftsOf(currentDelivery.postalZones),
       pricePerKm: currentDelivery.pricePerKm,
       minimumFee: currentDelivery.minimumFee,
       maximumDistance: currentDelivery.maximumDistance,
@@ -170,6 +238,12 @@ export const DeliverySettingsForm = ({
     onSubmit: async ({ value }) => {
       if (readOnly) return;
       setRootError(null);
+      const isZones = value.pricingMode === "postal_zones";
+      if (isZones) {
+        const problems = checkZoneDrafts(value.postalZones, t);
+        setZoneErrors(problems);
+        if (problems.list || Object.keys(problems.rows).length > 0) return;
+      }
       // Sent only once switched in this edit (its field marked dirty until the
       // form resets after a save): a save of other fields keeps what the store
       // holds then, though another member changed it and the page refreshed.
@@ -184,6 +258,20 @@ export const DeliverySettingsForm = ({
             ? { perProductDeliveryModeEnabled: value.perProductDeliveryModeEnabled }
             : {}),
           mode: value.mode,
+          pricingMode: value.pricingMode,
+          // The zones are sent whole, and only in zone pricing: a store that
+          // goes back to distance keeps its zones for later.
+          ...(isZones
+            ? {
+                postalZones: value.postalZones.map((zone) => ({
+                  ...(zone.id ? { id: zone.id } : {}),
+                  name: zone.name.trim(),
+                  enabled: zone.enabled,
+                  postalCodes: parsePostalCodeEntries(zone.codes).entries,
+                  fee: String(parseZoneFee(zone.fee) ?? 0),
+                })),
+              }
+            : {}),
           pricePerKm: String(value.pricePerKm),
           minimumFee: String(value.minimumFee),
           maximumDistanceKm: value.maximumDistance,
@@ -222,6 +310,8 @@ export const DeliverySettingsForm = ({
   const turnsOffProductModes =
     Boolean(currentDelivery.perProductDeliveryModeEnabled) && !perProductDeliveryModeEnabled;
   const mode = useStore(form.store, (s) => s.values.mode);
+  const pricingMode = useStore(form.store, (s) => s.values.pricingMode);
+  const isZonePricing = pricingMode === "postal_zones";
   const pricePerKm = useStore(form.store, (s) => s.values.pricePerKm);
   const minimumFee = useStore(form.store, (s) => s.values.minimumFee);
   const maximumDistance = useStore(form.store, (s) => s.values.maximumDistance);
@@ -628,7 +718,8 @@ export const DeliverySettingsForm = ({
                 action={
                   // The prices these rates give, in a side panel: beside the
                   // fields, a live preview left them too little room.
-                  !readOnly && (
+                  !readOnly &&
+                  !isZonePricing && (
                     <Button
                       type="button"
                       variant="outline"
@@ -640,76 +731,133 @@ export const DeliverySettingsForm = ({
                   )
                 }
               >
-                <form.Field name="pricePerKm">
+                <form.Field name="pricingMode">
                   {(field) => (
                     <SettingsRow
-                      label={t("pricePerKm")}
-                      description={t("pricePerKmDescription")}
-                      htmlFor={field.name}
+                      layout="stack"
+                      label={t("pricingMode")}
+                      labelId={`${fieldId}-pricing-mode`}
                       control={
-                        <DecimalInput
-                          id={field.name}
-                          demoTarget="delivery-price-per-km"
+                        <FormRadioCardGroup
                           value={field.state.value}
-                          onChange={(value) => field.handleChange(value ?? 0)}
-                          onBlur={field.handleBlur}
-                          invalid={field.state.meta.errors.length > 0}
-                          suffix={`${currency}/km`}
+                          onChange={field.handleChange}
+                          labelledBy={`${fieldId}-pricing-mode`}
+                          options={[
+                            {
+                              value: "distance",
+                              label: t("pricingModeDistance"),
+                              description: t("pricingModeDistanceDescription"),
+                            },
+                            {
+                              value: "postal_zones",
+                              label: t("pricingModeZones"),
+                              description: t("pricingModeZonesDescription"),
+                            },
+                          ]}
+                          columns={1}
+                          indicatorPosition="end"
+                          className="@2xl/section:grid-cols-2"
+                          errors={field.state.meta.errors}
                         />
                       }
-                    >
-                      {fieldError(field.state.meta.errors)}
-                    </SettingsRow>
+                    />
                   )}
                 </form.Field>
 
-                <form.Field name="minimumFee">
-                  {(field) => (
-                    <SettingsRow
-                      label={t("minimumFee")}
-                      description={t("minimumFeeDescription")}
-                      htmlFor={field.name}
-                      control={
-                        <DecimalInput
-                          id={field.name}
-                          value={field.state.value}
-                          onChange={(value) => field.handleChange(value ?? 0)}
-                          onBlur={field.handleBlur}
-                          invalid={field.state.meta.errors.length > 0}
-                          suffix={currency}
-                        />
-                      }
-                    >
-                      {fieldError(field.state.meta.errors)}
-                    </SettingsRow>
-                  )}
-                </form.Field>
+                {isZonePricing && (
+                  <form.Field name="postalZones">
+                    {(field) => (
+                      <DeliveryZonesEditor
+                        zones={field.state.value}
+                        onChange={(zones) => {
+                          field.handleChange(zones);
+                          setZoneErrors({ rows: {} });
+                        }}
+                        currency={currency}
+                        maxZones={MAX_DELIVERY_POSTAL_ZONES}
+                        errors={zoneErrors}
+                        readOnly={readOnly}
+                      />
+                    )}
+                  </form.Field>
+                )}
+
+                {!isZonePricing && (
+                  <form.Field name="pricePerKm">
+                    {(field) => (
+                      <SettingsRow
+                        label={t("pricePerKm")}
+                        description={t("pricePerKmDescription")}
+                        htmlFor={field.name}
+                        control={
+                          <DecimalInput
+                            id={field.name}
+                            demoTarget="delivery-price-per-km"
+                            value={field.state.value}
+                            onChange={(value) => field.handleChange(value ?? 0)}
+                            onBlur={field.handleBlur}
+                            invalid={field.state.meta.errors.length > 0}
+                            suffix={`${currency}/km`}
+                          />
+                        }
+                      >
+                        {fieldError(field.state.meta.errors)}
+                      </SettingsRow>
+                    )}
+                  </form.Field>
+                )}
+
+                {!isZonePricing && (
+                  <form.Field name="minimumFee">
+                    {(field) => (
+                      <SettingsRow
+                        label={t("minimumFee")}
+                        description={t("minimumFeeDescription")}
+                        htmlFor={field.name}
+                        control={
+                          <DecimalInput
+                            id={field.name}
+                            value={field.state.value}
+                            onChange={(value) => field.handleChange(value ?? 0)}
+                            onBlur={field.handleBlur}
+                            invalid={field.state.meta.errors.length > 0}
+                            suffix={currency}
+                          />
+                        }
+                      >
+                        {fieldError(field.state.meta.errors)}
+                      </SettingsRow>
+                    )}
+                  </form.Field>
+                )}
               </SettingsSection>
             )}
 
             <SettingsSection title={t("optionalSection")}>
-              <form.Field name="maximumDistance">
-                {(field) => (
-                  <SettingsRow
-                    label={optionalLabel(t("maximumDistance"))}
-                    description={t("maximumDistanceDescription")}
-                    htmlFor={field.name}
-                    control={
-                      <DecimalInput
-                        id={field.name}
-                        value={field.state.value}
-                        onChange={field.handleChange}
-                        onBlur={field.handleBlur}
-                        invalid={field.state.meta.errors.length > 0}
-                        suffix="km"
-                        nullable
-                      />
-                    }
-                  >
-                    {fieldError(field.state.meta.errors)}
-                  </SettingsRow>
-                )}
-              </form.Field>
+              {!isZonePricing && (
+                <form.Field name="maximumDistance">
+                  {(field) => (
+                    <SettingsRow
+                      label={optionalLabel(t("maximumDistance"))}
+                      description={t("maximumDistanceDescription")}
+                      htmlFor={field.name}
+                      control={
+                        <DecimalInput
+                          id={field.name}
+                          value={field.state.value}
+                          onChange={field.handleChange}
+                          onBlur={field.handleBlur}
+                          invalid={field.state.meta.errors.length > 0}
+                          suffix="km"
+                          nullable
+                        />
+                      }
+                    >
+                      {fieldError(field.state.meta.errors)}
+                    </SettingsRow>
+                  )}
+                </form.Field>
+              )}
 
               {showPricing && (
                 <form.Field name="freeDeliveryThreshold">
@@ -766,7 +914,7 @@ export const DeliverySettingsForm = ({
             </SettingsSection>
 
             {/* The landing demos (read-only) play the simulator on the page. */}
-            {readOnly && showPricing && (
+            {readOnly && showPricing && !isZonePricing && (
               <SettingsSection
                 title={t("simulator.title")}
                 description={t("simulator.description")}
@@ -777,7 +925,7 @@ export const DeliverySettingsForm = ({
           </>
         )}
 
-        {!readOnly && showPricing && (
+        {!readOnly && showPricing && !isZonePricing && (
           <Drawer
             position={isMobile ? "bottom" : "right"}
             open={isSimulatorOpen}

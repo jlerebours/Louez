@@ -3,14 +3,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
 import type { DeliverySettings, LegMethod } from "@louez/types";
-import { getDeliveryAvailability, resolveCartDeliveryPolicy } from "@louez/utils";
+import {
+  getDeliveryAvailability,
+  isPostalZonePricing,
+  normalizePostalCode,
+  resolveCartDeliveryPolicy,
+} from "@louez/utils";
 import type { CartDeliveryProduct } from "@/lib/utils/util.cart-lines";
 import {
-  calculateTotalDeliveryFee,
+  calculateDeliveryFee,
   calculateHaversineDistance,
   isDeliveryOrderAmountEligible,
-  validateDelivery,
+  validateDeliveryLeg,
 } from "@/lib/utils/geo";
+import { orpc } from "@/lib/orpc/react";
 import { fetchDeliveryDistanceKm } from "@/lib/utils/delivery-distance";
 
 import type { CheckoutLocationOption, DeliveryAddress } from "../checkout.types";
@@ -39,6 +45,11 @@ interface UseCheckoutDeliveryParams {
   resolveDistance?: (
     params: Parameters<typeof fetchDeliveryDistanceKm>[1],
   ) => number | Promise<number>;
+  /** Optional local reverse geocoder for supplied-data views (postal-zone pricing). */
+  resolvePostalCode?: (params: {
+    latitude: number;
+    longitude: number;
+  }) => string | null | Promise<string | null>;
 }
 
 export const useCheckoutDelivery = ({
@@ -50,6 +61,7 @@ export const useCheckoutDelivery = ({
   deliveryEligibilitySubtotal = subtotal,
   locations = [],
   resolveDistance,
+  resolvePostalCode,
 }: UseCheckoutDeliveryParams) => {
   const t = useTranslations("storefront.checkout");
   const queryClient = useQueryClient();
@@ -77,6 +89,8 @@ export const useCheckoutDelivery = ({
   const isDeliveryEnabled = isAddressDeliveryEnabled || (isMultiLocationEnabled && isPickupAllowed);
   const isDeliveryForced = deliveryPolicy.kind === "delivery_only";
   const isDeliveryIncluded = availability.deliveryIncluded;
+  // Priced by postal-code zone: the address's postal code decides, not its distance.
+  const isZonePricing = isPostalZonePricing(deliverySettings);
   // Only a delivery the customer chooses has a minimum order.
   const isDeliveryAmountEligible =
     !deliverySettings ||
@@ -125,13 +139,17 @@ export const useCheckoutDelivery = ({
   // must not overwrite a total computed from an earlier render.
   const { outboundFee, returnFee, totalFee } =
     deliverySettings && !isDeliveryIncluded
-      ? calculateTotalDeliveryFee(
-          outboundMethod === "address" && !outboundError && !outboundIsCalculating
-            ? outboundDistance
-            : null,
-          returnMethod === "address" && !returnError && !returnIsCalculating
-            ? returnDistance
-            : null,
+      ? calculateDeliveryFee(
+          {
+            outbound:
+              outboundMethod === "address" && !outboundError && !outboundIsCalculating
+                ? { distanceKm: outboundDistance, postalCode: outboundAddress.postalCode }
+                : null,
+            return:
+              returnMethod === "address" && !returnError && !returnIsCalculating
+                ? { distanceKm: returnDistance, postalCode: returnAddress.postalCode }
+                : null,
+          },
           deliverySettings,
           subtotal,
         )
@@ -188,7 +206,8 @@ export const useCheckoutDelivery = ({
         leg === "outbound" ? setOutboundIsCalculating : setReturnIsCalculating;
       const requestIdRef = leg === "outbound" ? outboundRequestIdRef : returnRequestIdRef;
 
-      setAddress((prev) => ({ ...prev, address, latitude, longitude }));
+      // The postal code belongs to the address it was read from: a new address drops it.
+      setAddress((prev) => ({ ...prev, address, latitude, longitude, postalCode: "" }));
       setError(null);
       const requestId = ++requestIdRef.current;
 
@@ -207,6 +226,44 @@ export const useCheckoutDelivery = ({
       }
 
       setIsCalculating(true);
+
+      if (isPostalZonePricing(deliverySettings)) {
+        // Priced by zone: the address's postal code is read from its coordinates.
+        let postalCode: string | null = null;
+        try {
+          postalCode = resolvePostalCode
+            ? await resolvePostalCode({ latitude, longitude })
+            : ((
+                await queryClient.fetchQuery(
+                  orpc.public.address.reverseGeocode.queryOptions({
+                    input: { latitude, longitude },
+                  }),
+                )
+              ).details?.postalCode ?? null);
+        } catch {
+          postalCode = null;
+        }
+
+        // A newer address change superseded this request: drop the result.
+        if (requestId !== requestIdRef.current) {
+          return;
+        }
+
+        const code = normalizePostalCode(postalCode);
+        setAddress((prev) => ({ ...prev, postalCode: code }));
+        setDistance(null);
+        setIsCalculating(false);
+
+        const validation = validateDeliveryLeg({ distanceKm: null, postalCode: code }, deliverySettings);
+        if (!validation.valid) {
+          setError(
+            validation.errorKey === "errors.deliveryZoneNotServed"
+              ? t("deliveryZoneNotServed", { postalCode: code })
+              : t("deliveryPostalCodeUnknown"),
+          );
+        }
+        return;
+      }
 
       let distance: number;
       try {
@@ -231,7 +288,7 @@ export const useCheckoutDelivery = ({
       setDistance(distance);
       setIsCalculating(false);
 
-      const validation = validateDelivery(distance, deliverySettings);
+      const validation = validateDeliveryLeg({ distanceKm: distance, postalCode: null }, deliverySettings);
       if (!validation.valid) {
         setError(
           t("deliveryTooFar", {
@@ -241,7 +298,7 @@ export const useCheckoutDelivery = ({
         return;
       }
     },
-    [deliverySettings, queryClient, resolveDistance, storeLatitude, storeLongitude, t],
+    [deliverySettings, queryClient, resolveDistance, resolvePostalCode, storeLatitude, storeLongitude, t],
   );
 
   // ---------------------------------------------------------------------------
@@ -379,6 +436,7 @@ export const useCheckoutDelivery = ({
       isDeliveryForced,
       isDeliveryIncluded,
       isDeliveryAmountEligible,
+      isZonePricing,
 
       // Outbound leg
       outboundMethod,
@@ -430,6 +488,7 @@ export const useCheckoutDelivery = ({
       isDeliveryForced,
       isDeliveryIncluded,
       isDeliveryAmountEligible,
+      isZonePricing,
       outboundAddress,
       outboundDistance,
       outboundError,

@@ -221,31 +221,38 @@ function DeliveryLegCard({
                   ? isOutbound
                     ? t("outboundAddressNotChosen")
                     : t("returnAddressNotChosen")
-                  : t("tooFar", { maxDistance: "" })
+                  : leg.error === "errors.deliveryZoneNotServed"
+                    ? t("zoneNotServed", { postalCode: leg.address.postalCode })
+                    : leg.error === "errors.deliveryPostalCodeUnknown"
+                      ? t("postalCodeUnknown")
+                      : t("tooFar", { maxDistance: "" })
                 : null}
             </FieldError>
           </Field>
 
-          {leg.distance !== null && !leg.error && (
-            <div className="flex items-center justify-between text-body-s text-muted-foreground">
-              <span>
-                {t("distance")}: {leg.distance.toFixed(1)} km
-              </span>
-              {isIncluded ? (
-                <Badge variant="success" size="xs">
-                  {t("included")}
-                </Badge>
-              ) : leg.fee > 0 ? (
+          {(leg.isZonePricing ? leg.address.postalCode !== "" : leg.distance !== null) &&
+            !leg.error && (
+              <div className="flex items-center justify-between text-body-s text-muted-foreground">
                 <span>
-                  {t("fee")}: {formatCurrency(leg.fee, currency, formatLocale)}
+                  {leg.isZonePricing
+                    ? `${t("postalCode")}: ${leg.address.postalCode}`
+                    : `${t("distance")}: ${leg.distance?.toFixed(1)} km`}
                 </span>
-              ) : (
-                <Badge variant="success" size="xs">
-                  {t("free")}
-                </Badge>
-              )}
-            </div>
-          )}
+                {isIncluded ? (
+                  <Badge variant="success" size="xs">
+                    {t("included")}
+                  </Badge>
+                ) : leg.fee > 0 ? (
+                  <span>
+                    {t("fee")}: {formatCurrency(leg.fee, currency, formatLocale)}
+                  </span>
+                ) : (
+                  <Badge variant="success" size="xs">
+                    {t("free")}
+                  </Badge>
+                )}
+              </div>
+            )}
         </div>
       )}
     </div>

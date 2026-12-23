@@ -21,6 +21,7 @@ interface CheckoutDeliveryAddressFieldProps {
   /** Delivery area radius in km; null when the store sets no limit. */
   maximumDistance: number | null;
   pricePerKm: string;
+  isZonePricing?: boolean;
   addressSource?: AddressInputSource;
   showMapPicker?: boolean;
   geolocationEnabled?: boolean;
@@ -37,6 +38,7 @@ export const CheckoutDeliveryAddressField = ({
   onLocate,
   maximumDistance,
   pricePerKm,
+  isZonePricing = false,
   addressSource,
   showMapPicker,
   geolocationEnabled = true,
@@ -86,7 +88,9 @@ export const CheckoutDeliveryAddressField = ({
           </button>
         )}
 
-        {maximumDistance !== null ? (
+        {isZonePricing ? (
+          <span className="text-muted-foreground">{t("deliveryZonesSummary")}</span>
+        ) : maximumDistance !== null ? (
           <span className="text-muted-foreground">
             {t("deliveryAreaSummary", { maxKm: maximumDistance, pricePerKm })}
           </span>

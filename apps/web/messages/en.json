@@ -3309,7 +3309,10 @@
           "outboundAddressNotChosen": "Choose the delivery address from the list, or place it on the map.",
           "returnAddressNotChosen": "Choose the collection address from the list, or place it on the map.",
           "savings": "Savings",
-          "deliveryFee": "Delivery fee"
+          "deliveryFee": "Delivery fee",
+          "zoneNotServed": "Postal code {postalCode} is outside your delivery zones",
+          "postalCodeUnknown": "The postal code of this address could not be read",
+          "postalCode": "Postal code"
         }
       },
       "contract": {
@@ -3621,9 +3624,13 @@
           "feeLabel": "Delivery fee",
           "tariff": "Your rates: {amount} for {distance} km",
           "applyTariff": "Apply",
-          "offer": "Offer"
+          "offer": "Offer",
+          "acceptedZone": "Delivery outside your zones, accepted.",
+          "outsideZones": "Outside your zones ({postalCode})"
         },
-        "deliveryMinimumBadge": "Min. {amount}"
+        "deliveryMinimumBadge": "Min. {amount}",
+        "deliveryZoneNotServed": "Sorry, we don't deliver to postal code {postalCode}",
+        "deliveryPostalCodeUnknown": "The postal code of this address could not be read"
       },
       "rejectDialog": {
         "title": "Reject request",
@@ -6804,6 +6811,33 @@
           "testAddressDescription": "Enter a customer address to calculate the actual distance",
           "testAddressPlaceholder": "Search for an address...",
           "calculatedDistance": "Calculated distance"
+        },
+        "pricingMode": "Pricing method",
+        "pricingModeDistance": "By distance",
+        "pricingModeDistanceDescription": "Price per kilometer traveled",
+        "pricingModeZones": "By postal code zone",
+        "pricingModeZonesDescription": "One flat fee per booking, by area",
+        "errorNoZone": "Add at least one zone.",
+        "errorName": "Give each zone a name.",
+        "errorFee": "Enter a fee between 0 and 10,000 for each zone.",
+        "errorInvalid": "Not a postal code or prefix: {codes}",
+        "errorNoCode": "Add at least one postal code to each zone.",
+        "errorTooMany": "A zone holds at most {max} codes.",
+        "errorDuplicated": "Listed more than once: {codes}",
+        "zones": {
+          "help": "Each zone has one flat fee for the whole booking (delivery and return together). If the two addresses are in different zones, the higher fee applies. A postal code outside every open zone is not delivered.",
+          "empty": "No zone yet. Add one to start delivering.",
+          "untitled": "Zone {number}",
+          "enabled": "Open",
+          "disabled": "Closed",
+          "remove": "Remove the zone",
+          "name": "Name",
+          "fee": "Fee",
+          "codes": "Postal codes",
+          "codesHelp": "Separate codes with commas or line breaks. A code ending with * covers every code that starts the same: 76* is the whole department. The most precise code wins.",
+          "add": "Add a zone",
+          "namePlaceholder": "Rouen",
+          "codesPlaceholder": "76000, 76100, 27*"
         }
       },
       "inspection": {
@@ -10193,7 +10227,11 @@
         "rateLimited": "Too many tries: try again in a few minutes. You can book right away."
       },
       "googleRating": "{rating}/5 on Google",
-      "googleRatingWithCount": "{rating}/5 on Google · {count} reviews"
+      "googleRatingWithCount": "{rating}/5 on Google · {count} reviews",
+      "deliveryZonesFrom": "From {price}",
+      "deliveryZonesSummary": "Delivery priced by area",
+      "deliveryZoneNotServed": "Sorry, we don't deliver to postal code {postalCode}",
+      "deliveryPostalCodeUnknown": "We could not find the postal code of this address. Choose a more precise address."
     },
     "confirmation": {
       "title": "Reservation confirmed!",
@@ -11818,7 +11856,9 @@
       "unitReturned": "This unit has already been returned and cannot be removed or replaced. Cancel its return first.",
       "tooManyUnits": "More units are assigned than the quantity still out on this line."
     },
-    "nativeAppPurchaseUnavailable": "This action isn't available in the app."
+    "nativeAppPurchaseUnavailable": "This action isn't available in the app.",
+    "deliveryZoneNotServed": "We don't deliver to postal code {postalCode}",
+    "deliveryPostalCodeUnknown": "The postal code of the delivery address could not be determined"
   },
   "welcome": {
     "hello": "Welcome to Louez, {name}",

@@ -42,6 +42,7 @@ export { toAbsoluteUrl } from "./url";
 
 // How a store hands its rentals over: delivery, pickup points, delivery-only modes
 export * from "./delivery-availability";
+export * from "./delivery-zones";
 
 // Countries a store can be in, with their time zones, its currencies, and store referral codes
 export * from "./countries";

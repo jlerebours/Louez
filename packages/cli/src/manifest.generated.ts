@@ -3877,7 +3877,7 @@ export const manifest: Manifest = {
       "method": "PATCH",
       "path": "/settings/delivery",
       "summary": "Update Delivery Settings",
-      "description": "Changes delivery to the customer's address: on or off (`enabled`), its `mode` (`optional`: the customer chooses pickup or delivery; `required`: outbound delivery is mandatory; `included`: mandatory and free), the fee per kilometre, the lowest fee per leg, the farthest distance (`maximumDistanceKm`, 1 to 500, null for no limit), the order amount from which it is free, the smallest order delivered, whether customers may choose one of the store's active pickup points (`multiLocationEnabled`), and whether each product may set its own pickup or delivery while delivery is on (`perProductDeliveryModeEnabled`, off by default: every product then follows these settings, and the `deliveryMode` products keep applies again once it is on). Amounts are decimal strings in the store's currency, such as `\"1.50\"`. Send only the fields to change; a request with none is refused with `NOTHING_TO_UPDATE`. Distances are measured from the store: while delivery is on, a store without coordinates is refused with `STORE_COORDINATES_REQUIRED` (`PATCH /settings/store-info` sets them). Any change asks for a confirmation first (412 `CONFIRMATION_REQUIRED`) on a key that asks for confirmations, with each value before and after in the preview. Returns the delivery settings. `links.dashboard` is the page of these settings in the Louez dashboard; once the store is online, `links.storefront` is its storefront's home.",
+      "description": "Changes delivery to the customer's address: on or off (`enabled`), its `mode` (`optional`: the customer chooses pickup or delivery; `required`: outbound delivery is mandatory; `included`: mandatory and free), how it is priced (`pricingMode`: `distance`, the fee per kilometre and the lowest fee per leg; or `postal_zones`, one flat fee per booking by the customer's postal code, from `postalZones`: a list that replaces every zone, each with a `name`, `postalCodes` (exact codes such as `76000` or a prefix ending in `*` such as `76*`, each listed once across all zones) and a `fee`; a postal code outside every zone is not delivered), the farthest distance (`maximumDistanceKm`, 1 to 500, null for no limit; distance pricing only), the order amount from which it is free, the smallest order delivered, whether customers may choose one of the store's active pickup points (`multiLocationEnabled`), and whether each product may set its own pickup or delivery while delivery is on (`perProductDeliveryModeEnabled`, off by default: every product then follows these settings, and the `deliveryMode` products keep applies again once it is on). Amounts are decimal strings in the store's currency, such as `\"1.50\"`. Send only the fields to change; a request with none is refused with `NOTHING_TO_UPDATE`. Distances are measured from the store: while delivery is on, a store without coordinates is refused with `STORE_COORDINATES_REQUIRED` (`PATCH /settings/store-info` sets them). Any change asks for a confirmation first (412 `CONFIRMATION_REQUIRED`) on a key that asks for confirmations, with each value before and after in the preview. Returns the delivery settings. `links.dashboard` is the page of these settings in the Louez dashboard; once the store is online, `links.storefront` is its storefront's home.",
       "pathParams": [],
       "query": [],
       "body": {
@@ -3911,6 +3911,22 @@ export const manifest: Manifest = {
             "flag": "per-product-delivery-mode-enabled",
             "kind": "boolean",
             "description": "Let each product set its own pickup or delivery (its deliveryMode), while delivery is on. Off: every product follows these settings, and the modes products keep apply again once it is on."
+          },
+          {
+            "name": "pricingMode",
+            "flag": "pricing-mode",
+            "kind": "string",
+            "enum": [
+              "distance",
+              "postal_zones"
+            ],
+            "description": "How delivery is priced. distance: the fee per kilometre. postal_zones: one flat fee per booking (both legs together) by the customer's postal code, from postalZones; a postal code outside every zone is not delivered, and the farthest distance does not apply."
+          },
+          {
+            "name": "postalZones",
+            "flag": "postal-zones",
+            "kind": "json",
+            "description": "The delivery zones, replacing every zone the store has: send the whole list. Needed (at least one) when pricingMode is postal_zones."
           },
           {
             "name": "pricePerKm",

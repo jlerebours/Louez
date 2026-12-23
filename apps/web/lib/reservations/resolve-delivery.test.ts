@@ -370,3 +370,163 @@ test("a delivery confirmed under the locks: a return leg beyond the new radius s
   });
   assert.equal(!confirmed.ok && confirmed.error, "errors.returnAddressTooFar");
 });
+
+// Delivery priced by postal-code zone: one forfait per booking, no routing,
+// no radius, and a postal code outside every zone is not delivered.
+
+const zoneSettings: DeliverySettings = {
+  ...settings,
+  pricingMode: "postal_zones",
+  postalZones: [
+    { id: "rouen", name: "Rouen", postalCodes: ["76000", "76100"], fee: 20 },
+    { id: "76", name: "Seine-Maritime", postalCodes: ["76*"], fee: 35 },
+  ],
+};
+const legAt = (postalCode: string | undefined) => ({ ...leg, postalCode });
+
+test("zone pricing: one forfait for both legs, nothing routed", async () => {
+  const { resolveDelivery } = await loadModule();
+  routed.length = 0;
+  const result = await resolveDelivery({
+    store: store(null),
+    settings: zoneSettings,
+    delivery: { outbound: legAt("76 000"), return: legAt("76000") },
+    products: [tent],
+    subtotal: 600,
+  });
+  assert.ok(result.ok);
+  if (!result.ok) return;
+  assert.equal(result.delivery.fee, 20);
+  assert.equal(result.delivery.outboundPostalCode, "76000");
+  assert.equal(result.delivery.outboundDistanceKm, null);
+  assert.equal(routed.length, 0);
+});
+
+test("zone pricing: the dearer zone applies when the legs differ; a pickup leg adds nothing", async () => {
+  const { resolveDelivery } = await loadModule();
+  const split = await resolveDelivery({
+    store: store(null),
+    settings: zoneSettings,
+    delivery: { outbound: legAt("76000"), return: legAt("76600") },
+    products: [tent],
+    subtotal: 600,
+  });
+  assert.equal(split.ok && split.delivery.fee, 35);
+  const oneLeg = await resolveDelivery({
+    store: store(null),
+    settings: zoneSettings,
+    delivery: { outbound: pickupLeg, return: legAt("76600") },
+    products: [chairs],
+    subtotal: 600,
+  });
+  assert.equal(oneLeg.ok && oneLeg.delivery.fee, 35);
+});
+
+test("zone pricing: free above the threshold, free when included", async () => {
+  const { resolveDelivery } = await loadModule();
+  const delivery = { outbound: legAt("76000"), return: legAt("76000") };
+  const free = await resolveDelivery({
+    store: store(null),
+    settings: { ...zoneSettings, freeDeliveryThreshold: 500 },
+    delivery,
+    products: [tent],
+    subtotal: 600,
+  });
+  assert.equal(free.ok && free.delivery.fee, 0);
+  const included = await resolveDelivery({
+    store: store(null),
+    settings: { ...zoneSettings, mode: "included" },
+    delivery,
+    products: [tent],
+    subtotal: 100,
+  });
+  assert.equal(included.ok && included.delivery.fee, 0);
+});
+
+test("zone pricing: a postal code outside every zone, or missing, is refused", async () => {
+  const { resolveDelivery } = await loadModule();
+  const outside = await resolveDelivery({
+    store: store(null),
+    settings: zoneSettings,
+    delivery: { outbound: legAt("14000"), return: legAt("14000") },
+    products: [tent],
+    subtotal: 600,
+  });
+  assert.deepEqual(outside, {
+    ok: false,
+    error: "errors.deliveryZoneNotServed",
+    params: { postalCode: "14000" },
+  });
+  const returnOutside = await resolveDelivery({
+    store: store(null),
+    settings: zoneSettings,
+    delivery: { outbound: legAt("76000"), return: legAt("14000") },
+    products: [tent],
+    subtotal: 600,
+  });
+  assert.equal(!returnOutside.ok && returnOutside.error, "errors.deliveryZoneNotServed");
+  const missing = await resolveDelivery({
+    store: store(null),
+    settings: zoneSettings,
+    delivery: { outbound: legAt(undefined), return: legAt(undefined) },
+    products: [tent],
+    subtotal: 600,
+  });
+  assert.equal(!missing.ok && missing.error, "errors.deliveryPostalCodeUnknown");
+});
+
+test("zone pricing: the distance radius does not apply", async () => {
+  const { resolveDelivery } = await loadModule();
+  const far = await resolveDelivery({
+    store: store(null),
+    settings: { ...zoneSettings, maximumDistance: 1 },
+    delivery: { outbound: legAt("76000"), return: legAt("76000") },
+    products: [tent],
+    subtotal: 600,
+  });
+  assert.equal(far.ok, true);
+});
+
+test("zone pricing confirmed under the locks: same zones and forfait, or a refusal", async () => {
+  const { resolveDelivery, confirmDelivery } = await loadModule();
+  const delivery = { outbound: legAt("76000"), return: legAt("76000") };
+  const resolved = await resolveDelivery({
+    store: store(null),
+    settings: zoneSettings,
+    delivery,
+    products: [tent],
+    subtotal: 600,
+  });
+  assert.ok(resolved.ok);
+  if (!resolved.ok) return;
+  const confirm = (next: DeliverySettings) =>
+    confirmDelivery({
+      store: {
+        settings: { reservationMode: "request", advanceNoticeMinutes: 0, delivery: next },
+        latitude: store(null).latitude,
+        longitude: store(null).longitude,
+      },
+      products: [tent],
+      delivery,
+      resolved: resolved.delivery,
+      subtotal: 600,
+      eligibleSubtotal: 600,
+    });
+  assert.deepEqual(confirm(zoneSettings), { ok: true });
+  // The forfait was raised since.
+  assert.deepEqual(
+    confirm({
+      ...zoneSettings,
+      postalZones: [{ id: "rouen", name: "Rouen", postalCodes: ["76000"], fee: 25 }],
+    }),
+    { ok: false, error: "errors.deliveryTermsChanged" },
+  );
+  // The zone was withdrawn since.
+  assert.deepEqual(
+    confirm({
+      ...zoneSettings,
+      postalZones: [{ id: "eure", name: "Eure", postalCodes: ["27*"], fee: 25 }],
+    }),
+    { ok: false, error: "errors.deliveryZoneNotServed", params: { postalCode: "76000" } },
+  );
+});

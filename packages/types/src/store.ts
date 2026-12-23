@@ -182,6 +182,30 @@ export type ProductDeliveryMode = (typeof PRODUCT_DELIVERY_MODES)[number];
  */
 export type LegMethod = "store" | "address";
 
+/**
+ * How an address leg is priced:
+ * - 'distance': routed distance from the store times the price per km (default)
+ * - 'postal_zones': a flat fee per delivery zone, the zone being found from the
+ *   address's postal code; a postal code outside every zone is not delivered
+ */
+export type DeliveryPricingMode = "distance" | "postal_zones";
+
+/**
+ * A delivery zone: postal codes sharing one flat fee per leg.
+ * An entry of `postalCodes` is an exact code (`76000`) or a prefix ending in
+ * `*` (`76*`); when several entries match, the longest one wins.
+ */
+export interface DeliveryPostalZone {
+  /** Stable id, so a zone can be renamed or reordered without losing its identity */
+  id: string;
+  name: string;
+  postalCodes: string[];
+  /** Flat fee for the whole booking (outbound and return together) in store currency */
+  fee: number;
+  /** False closes the zone without deleting it; absent means open */
+  enabled?: boolean;
+}
+
 export interface DeliverySettings {
   /** Whether delivery is enabled for this store */
   enabled: boolean;
@@ -195,6 +219,10 @@ export interface DeliverySettings {
   perProductDeliveryModeEnabled?: boolean;
   /** How delivery is offered to customers */
   mode: DeliveryMode;
+  /** How address legs are priced; absent = 'distance' */
+  pricingMode?: DeliveryPricingMode;
+  /** Flat-fee zones by postal code, used when `pricingMode` is 'postal_zones' */
+  postalZones?: DeliveryPostalZone[];
   /** Price per kilometer in store currency */
   pricePerKm: number;
   /** Minimum delivery fee per leg, regardless of distance */
